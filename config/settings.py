@@ -19,7 +19,7 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 # CSRF & Proxy Configuration
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS",
-    default=["http://localhost", "http://127.0.0.1", "http://0.0.0.0"],
+    default=["http://localhost", "http://127.0.0.1", "http://0.0.0.0", "http://127.0.0.1:8088"],
 )
 # Automatically ensure every host in ALLOWED_HOSTS is permitted for CSRF
 for host in ALLOWED_HOSTS:
@@ -176,6 +176,29 @@ GEMMA_MODEL = env("GEMMA_MODEL", default="gemma-2-9b-it")
 EMBEDDING_PROVIDER = env("EMBEDDING_PROVIDER", default="google_genai")
 EMBEDDING_MODEL = env("EMBEDDING_MODEL", default="text-embedding-004")
 EMBEDDING_DIMENSION = env.int("EMBEDDING_DIMENSION", default=768)
+
+# Ollama Global & Fallback Settings
+OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", default="http://localhost:11434")
+OLLAMA_TIMEOUT = env.float("OLLAMA_TIMEOUT", default=120.0)
+OLLAMA_API_KEY = env("OLLAMA_API_KEY", default="")
+
+# Ollama Local Embedding Settings
+OLLAMA_EMBEDDING_BASE_URL = env("OLLAMA_EMBEDDING_BASE_URL", default=OLLAMA_BASE_URL)
+OLLAMA_EMBEDDING_MODEL = env("OLLAMA_EMBEDDING_MODEL", default=env("EMBEDDING_MODEL", default="nomic-embed-text"))
+OLLAMA_EMBEDDING_API_KEY = env("OLLAMA_EMBEDDING_API_KEY", default=OLLAMA_API_KEY)
+
+# Ollama Online / Remote Text Gen (Answering) Settings
+OLLAMA_LLM_BASE_URL = env("OLLAMA_LLM_BASE_URL", default=OLLAMA_BASE_URL)
+OLLAMA_LLM_MODEL = env("OLLAMA_LLM_MODEL", default=env("GEMMA_MODEL", default="llama3.2"))
+OLLAMA_LLM_API_KEY = env("OLLAMA_LLM_API_KEY", default=OLLAMA_API_KEY)
+OLLAMA_TEMPERATURE = env.float("OLLAMA_TEMPERATURE", default=0.2)
+
+# OpenAI / OpenAI-Compatible Online LLM Settings
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+OPENAI_BASE_URL = env("OPENAI_BASE_URL", default="https://api.openai.com/v1")
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-4o-mini")
+OPENAI_TEMPERATURE = env.float("OPENAI_TEMPERATURE", default=0.2)
+OPENAI_TIMEOUT = env.float("OPENAI_TIMEOUT", default=60.0)
 
 # Auth URLs
 LOGIN_URL = "accounts:login"

@@ -1,8 +1,18 @@
 import logging
 from typing import List
-from django.conf import settings
-from google import genai
-from google.genai import types
+
+try:
+    from django.conf import settings
+except ImportError:
+    settings = None
+
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    genai = None
+    types = None
+
 from .base import EmbeddingProvider
 
 logger = logging.getLogger(__name__)
@@ -20,16 +30,20 @@ class GoogleGenAIEmbeddingProvider(EmbeddingProvider):
         model_name: str | None = None,
         dimension: int = 768,
     ):
-        self.api_key = api_key or (getattr(settings, "GEMMA_API_KEY", "") if settings.configured else "")
-        raw_model = model_name or (getattr(settings, "EMBEDDING_MODEL", "gemini-embedding-001") if settings.configured else "gemini-embedding-001")
+        is_configured = settings is not None and getattr(settings, "configured", False)
+        self.api_key = api_key or (getattr(settings, "GEMMA_API_KEY", "") if is_configured else "")
+        raw_model = model_name or (getattr(settings, "EMBEDDING_MODEL", "gemini-embedding-001") if is_configured else "gemini-embedding-001")
         if raw_model in ("text-embedding-004", "models/text-embedding-004", ""):
             self.model_name = "gemini-embedding-001"
         else:
             self.model_name = raw_model
-        self.dimension = dimension or (getattr(settings, "EMBEDDING_DIMENSION", 768) if settings.configured else 768)
+        self.dimension = dimension or (getattr(settings, "EMBEDDING_DIMENSION", 768) if is_configured else 768)
 
         if not self.api_key:
             raise ValueError("Google API key is missing. Set GEMMA_API_KEY or GOOGLE_API_KEY.")
+
+        if genai is None:
+            raise ImportError("The 'google-genai' package is not installed. Install it via 'pip install google-genai'.")
 
         self.client = genai.Client(api_key=self.api_key)
 

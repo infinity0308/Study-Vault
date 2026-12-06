@@ -1,7 +1,17 @@
 import logging
-from django.conf import settings
-from google import genai
-from google.genai import types
+
+try:
+    from django.conf import settings
+except ImportError:
+    settings = None
+
+try:
+    from google import genai
+    from google.genai import types
+except ImportError:
+    genai = None
+    types = None
+
 from .base import AnswerProvider
 from .mock import GROUNDED_SYSTEM_INSTRUCTION
 
@@ -19,8 +29,9 @@ class GoogleGemmaAnswerProvider(AnswerProvider):
         api_key: str | None = None,
         model_name: str | None = None,
     ):
-        self.api_key = api_key or (getattr(settings, "GEMMA_API_KEY", "") if settings.configured else "")
-        raw_model = model_name or (getattr(settings, "GEMMA_MODEL", "gemini-2.5-flash") if settings.configured else "gemini-2.5-flash")
+        is_configured = settings is not None and getattr(settings, "configured", False)
+        self.api_key = api_key or (getattr(settings, "GEMMA_API_KEY", "") if is_configured else "")
+        raw_model = model_name or (getattr(settings, "GEMMA_MODEL", "gemini-2.5-flash") if is_configured else "gemini-2.5-flash")
         if raw_model in ("gemma-2-9b-it", "models/gemma-2-9b-it", ""):
             self.model_name = "gemini-2.5-flash"
         else:
@@ -28,6 +39,9 @@ class GoogleGemmaAnswerProvider(AnswerProvider):
 
         if not self.api_key:
             raise ValueError("Google API key is missing. Set GEMMA_API_KEY or GOOGLE_API_KEY.")
+
+        if genai is None:
+            raise ImportError("The 'google-genai' package is not installed. Install it via 'pip install google-genai'.")
 
         self.client = genai.Client(api_key=self.api_key)
 

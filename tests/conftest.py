@@ -8,6 +8,8 @@ def configure_test_settings(settings):
     settings.QDRANT_URL = ":memory:"
     settings.CELERY_TASK_ALWAYS_EAGER = True
     settings.GEMMA_API_KEY = ""
+    settings.EMBEDDING_PROVIDER = "mock"
+    settings.LLM_PROVIDER = "mock"
     reset_in_memory_qdrant()
     yield
     reset_in_memory_qdrant()
