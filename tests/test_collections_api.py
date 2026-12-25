@@ -56,10 +56,11 @@ def test_collections_crud_and_user_isolation():
 
 
 @pytest.mark.django_db
-def test_public_landing_page():
+def test_root_is_personal_chat(settings):
+    settings.PERSONAL_MODE = True
     client = APIClient()
-    # Unauthenticated root request serves public landing page
+    # Personal mode: root opens the chat directly, with no landing page.
     res = client.get("/")
     assert res.status_code == 200
-    assert b"Study from your own sources." in res.content
-    assert b"Physics \xe2\x80\x94 Semester 1" in res.content
+    assert b"Ask your notes" in res.content
+    assert b"Study from your own sources." not in res.content

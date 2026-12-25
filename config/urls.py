@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
-from apps.library.views import home_view, overview_view
+from django.views.generic import RedirectView
 from apps.core.views import HealthCheckView, HealthLiveView, HealthReadyView
 from apps.assistant.views import (
     chat_view,
@@ -13,13 +13,12 @@ urlpatterns = [
     # Admin
     path("admin/", admin.site.urls),
 
-    # Chat-first Core Interface (Public landing when logged out, Chat Home when logged in)
-    path("", home_view, name="home"),
-    path("overview/", overview_view, name="overview"),
+    # Personal chat is the home surface: root opens the chat directly.
+    path("", chat_view, name="home"),
+    path("overview/", RedirectView.as_view(pattern_name="home", permanent=False), name="overview"),
     path("c/<uuid:conversation_id>/", chat_view, name="root_conversation_detail"),
 
-    # HTML Sections
-    path("accounts/", include("apps.accounts.urls", namespace="accounts")),
+    # HTML Sections (no accounts UI: personal mode signs in automatically)
     path("library/", include("apps.library.urls", namespace="library")),
     path("ask/", include("apps.assistant.urls", namespace="assistant")),
 

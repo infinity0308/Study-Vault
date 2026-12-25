@@ -1,39 +1,29 @@
 {% extends "base/base.html" %}
 
-{% block title %}{{ collection.name }} — StudyVault{% endblock %}
+{% block title %}{{ collection.name }} | StudyVault{% endblock %}
 {% block page_title %}{{ collection.name }}{% endblock %}
 
-{% block topbar_actions %}
-  <a href="{% url 'library:collections' %}" class="btn btn-secondary btn-sm">&larr; All Collections</a>
-  <a href="{% url 'assistant:ask' %}?collection={{ collection.id }}" class="btn btn-primary btn-sm">Ask collection</a>
-{% endblock %}
-
 {% block content %}
-<div style="display: flex; flex-direction: column; gap: var(--space-6);">
+<div class="detail-wrap">
+  <a href="{% url 'library:collections' %}" class="detail-back-link">All collections</a>
 
-  <!-- Collection Meta Surface -->
-  <div class="surface" style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4);">
-    <div>
-      <h2 style="font-size: var(--text-lg); font-weight: 600; color: var(--color-text); margin-bottom: var(--space-2);">
-        {{ collection.name }}
-      </h2>
-      <p style="font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.5;">
-        {{ collection.description|default:"No description provided for this collection." }}
-      </p>
-      <div style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); margin-top: var(--space-3);">
-        {{ documents|length }} document{{ documents|length|pluralize }} &bull; Updated {{ collection.updated_at|date:"M d, Y" }}
-      </div>
+  <div class="detail-head">
+    <h1 class="detail-title">{{ collection.name }}</h1>
+    <p class="detail-desc">{{ collection.description|default:"No description yet." }}</p>
+    <div class="detail-meta">
+      <span>{{ documents|length }} document{{ documents|length|pluralize }}</span>
+      <span>Updated {{ collection.updated_at|date:"M d, Y" }}</span>
     </div>
-    <button id="delete-collection-btn" class="btn btn-secondary btn-sm" style="color: var(--color-danger); border-color: transparent;">
-      Delete collection
-    </button>
   </div>
 
-  <!-- Documents in Collection -->
-  <div>
-    <h3 style="font-size: var(--text-md); font-weight: 600; margin-bottom: var(--space-3);">Documents in this collection</h3>
+  <div class="detail-actions">
+    <a href="{% url 'assistant:ask' %}?collection={{ collection.id }}" class="btn btn-primary btn-sm">Ask this collection</a>
+    <button type="button" id="delete-collection-btn" class="btn btn-secondary btn-sm text-danger">Delete collection</button>
+  </div>
 
-    <div class="surface" style="padding: 0; overflow: hidden;">
+  <section aria-label="Documents in this collection">
+    <h2 class="detail-section-title">Documents in this collection</h2>
+    <div class="surface detail-table-wrap">
       <table class="doc-table">
         <thead>
           <tr>
@@ -41,63 +31,72 @@
             <th>Pages</th>
             <th>Status</th>
             <th>Updated</th>
-            <th style="text-align: right;">Action</th>
+            <th><span class="sr-only">Study</span></th>
           </tr>
         </thead>
         <tbody>
           {% for doc in documents %}
             <tr>
               <td>
-                <div style="display: flex; align-items: center; gap: var(--space-3);">
+                <div class="doc-cell-main">
                   <span class="file-icon-pdf">PDF</span>
                   <div>
-                    <a href="{% url 'library:document_preview' doc.id %}" style="font-weight: 500; color: var(--color-text); text-decoration: none;">
-                      {{ doc.title }}
-                    </a>
-                    <div style="font-size: var(--text-xs); color: var(--color-text-muted); font-family: var(--font-mono);">
-                      {{ doc.original_filename }} &bull; {{ doc.size_bytes|filesizeformat }}
-                    </div>
+                    <a href="{% url 'library:document_preview' doc.id %}" class="doc-cell-title">{{ doc.title }}</a>
+                    <div class="doc-cell-sub">{{ doc.original_filename }}&ensp;{{ doc.size_bytes|filesizeformat }}</div>
                   </div>
                 </div>
               </td>
-              <td style="font-family: var(--font-mono); font-size: var(--text-xs);">
-                {{ doc.page_count|default:"-" }}
-              </td>
-              <td>
-                <span class="status-badge status-{{ doc.status|lower }}">{{ doc.status }}</span>
-              </td>
-              <td style="font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted);">
-                {{ doc.updated_at|date:"M d, Y" }}
-              </td>
-              <td style="text-align: right;">
-                <a href="{% url 'assistant:ask' %}?doc={{ doc.id }}" class="btn btn-secondary btn-sm">Study</a>
-              </td>
+              <td class="doc-cell-num">{{ doc.page_count|default:"-" }}</td>
+              <td><span class="status-badge status-{{ doc.status|lower }}">{{ doc.status|title }}</span></td>
+              <td class="doc-cell-date">{{ doc.updated_at|date:"M d, Y" }}</td>
+              <td class="doc-cell-action"><a href="{% url 'assistant:ask' %}?doc={{ doc.id }}" class="btn btn-secondary btn-sm">Study</a></td>
             </tr>
           {% empty %}
             <tr>
-              <td colspan="5" style="text-align: center; padding: var(--space-8); color: var(--color-text-muted);">
-                No documents in this collection yet. Move existing documents here from the <a href="{% url 'library:document_list' %}" style="color: var(--color-accent);">Documents Library</a>.
+              <td colspan="5" class="detail-empty-cell">
+                No documents in this collection yet. Add files from the <a href="{% url 'library:document_list' %}">Documents</a> page.
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-  </div>
+  </section>
+</div>
 
+<div class="modal-overlay" id="delete-collection-modal" style="display: none;" role="dialog" aria-modal="true">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title text-danger">Delete collection?</h3>
+      <button type="button" class="modal-close-btn" id="close-delete-collection-btn" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-text">Delete <strong>{{ collection.name }}</strong>? The documents inside it are kept and become unfiled.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" id="cancel-delete-collection-btn">Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-collection-btn">Delete collection</button>
+    </div>
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-  const deleteBtn = document.getElementById("delete-collection-btn");
-  function getCsrfToken() {
-    const cookie = document.cookie.split("; ").find(row => row.startsWith("csrftoken="));
-    return cookie ? cookie.split("=")[1] : "";
-  }
+  const deleteCollectionBtn = document.getElementById("delete-collection-btn");
+  const deleteCollectionModal = document.getElementById("delete-collection-modal");
+  const closeDeleteCollectionBtn = document.getElementById("close-delete-collection-btn");
+  const cancelDeleteCollectionBtn = document.getElementById("cancel-delete-collection-btn");
+  const confirmDeleteCollectionBtn = document.getElementById("confirm-delete-collection-btn");
 
-  deleteBtn.addEventListener("click", async () => {
-    if (!confirm("Delete this collection? Contained documents will not be deleted, but will become unfiled.")) return;
+  function closeDeleteModal() { deleteCollectionModal.style.display = "none"; }
+  deleteCollectionBtn.addEventListener("click", () => { deleteCollectionModal.style.display = "flex"; });
+  closeDeleteCollectionBtn.addEventListener("click", closeDeleteModal);
+  cancelDeleteCollectionBtn.addEventListener("click", closeDeleteModal);
+  deleteCollectionModal.addEventListener("click", (e) => { if (e.target === deleteCollectionModal) closeDeleteModal(); });
+
+  confirmDeleteCollectionBtn.addEventListener("click", async () => {
+    confirmDeleteCollectionBtn.disabled = true;
     try {
       const res = await fetch("/api/v1/collections/{{ collection.id }}/", {
         method: "DELETE",
@@ -106,10 +105,14 @@
       if (res.ok) {
         window.location.href = "{% url 'library:collections' %}";
       } else {
-        alert("Failed to delete collection.");
+        showToast("Failed to delete collection", "error");
+        confirmDeleteCollectionBtn.disabled = false;
+        closeDeleteModal();
       }
     } catch (e) {
-      alert("Network error deleting collection.");
+      showToast("Network error deleting collection", "error");
+      confirmDeleteCollectionBtn.disabled = false;
+      closeDeleteModal();
     }
   });
 </script>

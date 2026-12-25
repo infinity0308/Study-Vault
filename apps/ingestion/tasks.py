@@ -1,5 +1,6 @@
 import logging
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 from apps.library.models import Document
 from services.storage import get_storage_service
@@ -100,9 +101,14 @@ def process_document_task(self, document_id: str):
 
     except Exception as e:
         logger.exception("Unexpected error processing document %s: %s", document_id, e)
+        err_text = str(e)
         doc.status = Document.Status.FAILED
-        doc.failure_code = "PROCESSING_ERROR"
-        doc.failure_message = str(e)[:250] or "Document processing failed. Please retry."
+        if "429" in err_text or "RESOURCE_EXHAUSTED" in err_text:
+            doc.failure_code = "QUOTA_EXCEEDED"
+            doc.failure_message = "Google embedding quota exceeded (free tier limit). Please retry in a minute."
+        else:
+            doc.failure_code = "PROCESSING_ERROR"
+            doc.failure_message = err_text[:250] or "Document processing failed. Please retry."
         doc.save(update_fields=["status", "failure_code", "failure_message", "updated_at"])
         if hasattr(self, "request") and getattr(self.request, "retries", 0) < self.max_retries and not getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
             raise self.retry(exc=e)

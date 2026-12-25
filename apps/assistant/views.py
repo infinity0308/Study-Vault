@@ -466,6 +466,7 @@ def chat_view(request, conversation_id=None):
     context = {
         "user": user,
         "ready_docs": ready_docs,
+        "all_docs": user_docs.order_by("-updated_at"),
         "collections": collections,
         "total_docs_count": user_docs.count(),
         "ready_docs_count": ready_docs.count(),

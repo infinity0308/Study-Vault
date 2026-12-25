@@ -16,7 +16,7 @@ User = get_user_model()
 def test_full_chat_first_workflow_e2e():
     """
     End-to-end test verifying all user workflows:
-    - Sign in & initial Home screen with empty overview
+    - Open the chat (personal mode, no sign-in) with an empty library
     - Upload & ingestion of study document
     - Home screen study summary reflects ready document
     - Ask question grounded in document content -> creates conversation
@@ -45,9 +45,10 @@ def test_full_chat_first_workflow_e2e():
     home_res = html_client.get("/")
     assert home_res.status_code == 200
     home_content = home_res.content.decode()
-    assert "Ready to study, Alex?" in home_content
-    assert "No study notes uploaded yet" in home_content
-    assert "Ask anything about your study materials" in home_content
+    assert "Ask your notes" in home_content
+    assert "No documents yet" in home_content
+    assert "Ask about your documents" in home_content
+    assert "Sign in" not in home_content
 
     # 3. Upload a PDF document
     doc = Document.objects.create(

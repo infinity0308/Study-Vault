@@ -1,266 +1,84 @@
 {% extends "base/base.html" %}
+{% load static %}
 
-{% block title %}
-  {% if active_conversation %}
-    {{ active_conversation.title }} — StudyVault
-  {% else %}
-    StudyVault — Academic Study Assistant
-  {% endif %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'vendor/katex/katex.min.css' %}">
 {% endblock %}
 
-{% block page_title %}
-  {% if active_conversation %}
-    {{ active_conversation.title }}
-  {% else %}
-    StudyVault
-  {% endif %}
-{% endblock %}
+{% block title %}{% if active_conversation %}{{ active_conversation.title }} | StudyVault{% else %}StudyVault{% endif %}{% endblock %}
+
+{% block page_title %}{% if active_conversation %}{{ active_conversation.title }}{% else %}New chat{% endif %}{% endblock %}
 
 {% block topbar_actions %}
-  <!-- Scope Indicator Pill in Topbar -->
-  <button type="button" class="scope-selector-btn" id="topbar-scope-btn" title="Retrieval scope">
-    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-    <span id="current-scope-label">All Documents</span>
-  </button>
-
-  <!-- Sources Toggle Button -->
   <button type="button" class="btn btn-secondary btn-sm" id="toggle-sources-btn" title="Toggle sources panel">
-    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+    <svg aria-hidden="true" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
     <span>Sources</span>
-    <span class="status-badge status-ready" id="topbar-source-badge" style="display: none; padding: 1px 6px; font-size: 11px;">0</span>
+    <span class="count-badge" id="topbar-source-badge" style="display: none;">0</span>
   </button>
 {% endblock %}
 
 {% block content %}
 <div class="chat-workspace">
-
-  <!-- Central Conversation Column (Dominant Region, Max 790px) -->
   <div class="conversation-area">
-
     <div class="conversation-scroll-viewport" id="conversation-viewport">
       <div class="conversation-column" id="conversation-column">
 
-        <!-- 1. Home Screen Experience (Image 4 Gemini Style: "Where should we start?", capsule input, pills, suggestions) -->
-        <div class="home-container" id="home-view" {% if active_conversation and active_conversation.questions.exists %}style="display: none;"{% endif %}>
+        <div class="empty-state" id="home-view" {% if active_conversation and active_conversation.questions.exists %}style="display: none;"{% endif %}>
+          <h1 class="empty-heading">Ask your notes</h1>
+          <p class="empty-sub">Answers come only from the PDFs you add here, with the exact passages shown beside them</p>
 
-          <!-- Image 4 Centered Heading (no get app button, no edit logo) -->
-          <h1 class="gemini-heading">Where should we start?</h1>
-          <span style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;">Ready to study{% if user.first_name %}, {{ user.first_name }}{% elif user.username %}, {{ user.username }}{% endif %}?</span>
-
-          <!-- Image 4 Floating Capsule Input Bar -->
-          <div class="gemini-capsule-wrapper">
-            <div class="gemini-capsule">
-              <!-- Left '+' Action Button -->
-              <button type="button" class="gemini-plus-btn" onclick="triggerFileUpload()" title="Upload &amp; study PDF notes" aria-label="Upload document">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-              </button>
-
-              <!-- Central Auto-growing Input -->
-              <form id="home-ask-form" onsubmit="handleFormSubmit(event, 'home')" class="gemini-input-form">
-                <textarea
-                  id="home-question-input"
-                  class="gemini-input"
-                  placeholder="Ask anything about your study materials..."
-                  rows="1"
-                  required
-                ></textarea>
-
-                <div class="gemini-capsule-right">
-                  <!-- Scope Selector Pill (Pro ▾ style from Image 4) -->
-                  <button type="button" class="gemini-model-selector" onclick="toggleScopeMenu(event, 'home')" title="Retrieval scope">
-                    <span class="active-scope-text">All Documents</span>
-                    <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                  </button>
-
-                  <!-- Voice / Mic Button (Image 4 style) -->
-                  <button type="button" class="gemini-mic-btn" id="home-mic-btn" onclick="toggleVoiceInput('home')" title="Voice inquiry" aria-label="Voice input">
-                    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-                    </svg>
-                  </button>
-
-                  <!-- Send Button -->
-                  <button type="submit" class="gemini-send-btn" id="home-send-btn" aria-label="Send question">
-                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-                    </svg>
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- Scope Dropdown Menu -->
-            <div id="home-scope-dropdown" class="scope-dropdown-menu" style="display: none;">
-              <div class="scope-menu-header">Search target</div>
-              <button type="button" class="scope-item-btn selected" onclick="selectScope('all', 'All Documents')">
-                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                <span>All Documents</span>
-              </button>
-
-              {% if collections %}
-                <div class="scope-menu-header" style="margin-top: 6px;">Collections</div>
-                {% for col in collections %}
-                  <button type="button" class="scope-item-btn" onclick="selectScope('collection', '{{ col.name|escapejs }}', '{{ col.id }}')">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                    <span>{{ col.name }}</span>
-                  </button>
-                {% endfor %}
-              {% endif %}
-
-              {% if ready_docs %}
-                <div class="scope-menu-header" style="margin-top: 6px;">Specific Document</div>
-                {% for doc in ready_docs %}
-                  <button type="button" class="scope-item-btn" onclick="selectScope('doc', '{{ doc.title|escapejs }}', '{{ doc.id }}')">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ doc.title }}</span>
-                  </button>
-                {% endfor %}
-              {% endif %}
-            </div>
-
-            <!-- Upload status indicator -->
-            <span id="home-upload-indicator" style="font-size: 11.5px; font-family: var(--font-mono); color: var(--color-accent); display: none; margin-top: 8px;"></span>
+          <div class="suggestion-list">
+            <button type="button" class="suggestion-item" onclick="populatePrompt('Summarize the key concepts in my notes')">Summarize the key concepts</button>
+            <button type="button" class="suggestion-item" onclick="populatePrompt('What are the main formulas and definitions I should memorize?')">Formulas and definitions to memorize</button>
+            <button type="button" class="suggestion-item" onclick="populatePrompt('Explain the hardest concept step by step with an example from my notes')">Walk through a hard concept step by step</button>
           </div>
 
-          <!-- Image 4 Segmented Pill Toggle: "Chat   Task" -->
-          <div class="gemini-mode-pills">
-            <button type="button" class="mode-pill active" id="mode-chat-pill" onclick="switchPromptMode('chat')">Chat</button>
-            <button type="button" class="mode-pill" id="mode-task-pill" onclick="switchPromptMode('task')">Task</button>
-          </div>
-
-          <!-- Image 4 Suggestions List with Minimalist Line Icons -->
-          <div class="gemini-suggestions-list" id="gemini-suggestions-container">
-            <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Create a study guide and summary of key concepts from my notes.')">
-              <div class="suggestion-icon">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/>
-                </svg>
-              </div>
-              <span class="suggestion-text">Create a study guide and key summary</span>
-            </button>
-
-            <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('What are the key concepts and formulas to memorize from my uploaded materials?')">
-              <div class="suggestion-icon">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                </svg>
-              </div>
-              <span class="suggestion-text">What are the key concepts and formulas to memorize?</span>
-            </button>
-
-            <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Walk me through a difficult concept step by step with concrete examples.')">
-              <div class="suggestion-icon">
-                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                </svg>
-              </div>
-              <span class="suggestion-text">Walk me through a hard concept step by step</span>
-            </button>
-          </div>
-
-          <!-- Subtle Compact Study Overview Row -->
-          {% if total_docs_count > 0 %}
-            <div class="study-overview-row" style="margin-top: 18px;">
-              <a href="{% url 'library:document_list' %}" class="overview-metric" title="View all uploaded documents">
-                <strong>{{ total_docs_count }}</strong> document{{ total_docs_count|pluralize }}
-              </a>
-              <span class="overview-separator">&bull;</span>
-              <a href="{% url 'library:collections' %}" class="overview-metric" title="View collections">
-                <strong>{{ total_collections_count }}</strong> collection{{ total_collections_count|pluralize }}
-              </a>
-              <span class="overview-separator">&bull;</span>
-              <span class="overview-metric" title="Documents indexed in vector store">
-                <strong>{{ ready_docs_count }}</strong> ready to search
-              </span>
-              {% if processing_docs_count > 0 %}
-                <span class="overview-separator">&bull;</span>
-                <span class="processing-badge" title="Ingestion in progress">
-                  <span class="pulse-dot"></span>
-                  {{ processing_docs_count }} processing
-                </span>
-              {% endif %}
-            </div>
+          {% if ready_docs %}
+            <p class="empty-meta">{{ ready_docs.count }} document{{ ready_docs.count|pluralize }} ready to search</p>
           {% else %}
-            <!-- Empty Library Onboarding Hint -->
-            <div class="empty-library-hint" style="margin-top: 20px;">
-              <svg width="20" height="20" fill="none" stroke="var(--color-accent)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-              <span>No study notes uploaded yet. Upload lecture notes, slides, or chapters to get grounded answers.</span>
+            <div class="upload-hint">
+              <p>No documents yet. Add a PDF and this space becomes searchable.</p>
               <button type="button" class="btn btn-secondary btn-sm" onclick="triggerFileUpload()">Upload PDF</button>
             </div>
           {% endif %}
-
         </div>
 
-        <!-- 2. Active Conversation Screen (Section 7) -->
         <div id="conversation-view" class="messages-thread" {% if not active_conversation or not active_conversation.questions.exists %}style="display: none;"{% endif %}>
           {% if active_conversation %}
             {% for q in active_conversation.questions.all %}
-              <!-- User Question Turn -->
               <div class="message-turn user-turn" id="turn-q-{{ q.id }}">
                 <div class="user-message-bubble">{{ q.question }}</div>
               </div>
-
-              <!-- Assistant Response Turn -->
               <div class="message-turn assistant-turn" id="turn-a-{{ q.id }}" data-turn-id="{{ q.id }}">
-                <div class="assistant-response-card">
-                  <div class="assistant-header-meta">
-                    <div class="brand-symbol" style="width: 22px; height: 22px; font-size: 10px;">SV</div>
-                    <span style="font-weight: 600; font-size: var(--text-sm); color: var(--color-text);">StudyVault</span>
-                    {% if q.is_grounded %}
-                      <span class="assistant-badge badge-grounded">Grounded</span>
-                    {% else %}
-                      <span class="assistant-badge badge-abstained">Abstained</span>
-                    {% endif %}
+                <div class="assistant-meta">
+                  <span>Answer</span>
+                  {% if q.is_grounded %}<span class="turn-badge badge-grounded">From your notes</span>{% else %}<span class="turn-badge badge-abstained">No supporting passages</span>{% endif %}
+                </div>
+                {% if not q.is_grounded %}
+                  <div class="abstention-banner">
+                    <div class="abstention-title">Not enough in your notes</div>
+                    <p class="abstention-text">The selected documents do not cover this yet. Try another document, or rephrase using the exact terms from your notes.</p>
                   </div>
-
-                  {% if not q.is_grounded %}
-                    <div class="abstention-banner">
-                      <div class="abstention-title">Insufficient evidence in uploaded notes</div>
-                      <div class="abstention-text">
-                        The assistant could not find enough relevant passages in your selected materials to answer confidently without hallucinating.
-                      </div>
-                    </div>
+                {% endif %}
+                <div class="assistant-body rendered-markdown">{{ q.answer }}</div>
+                <div class="turn-actions">
+                  <button type="button" class="text-action-btn" onclick="copyTurnAnswer('{{ q.id }}')">Copy</button>
+                  {% if q.sources.exists %}
+                    <button type="button" class="text-action-btn" onclick="showTurnSources('{{ q.id }}')">Sources ({{ q.sources.count }})</button>
                   {% endif %}
-
-                  <div class="assistant-body rendered-markdown">{{ q.answer }}</div>
-
-                  <!-- Turn Actions -->
-                  <div class="assistant-actions-bar">
-                    <button type="button" class="action-chip-btn" onclick="copyTurnAnswer('{{ q.id }}')">
-                      <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                      <span>Copy</span>
-                    </button>
-                    {% if q.sources.exists %}
-                      <button type="button" class="action-chip-btn" onclick="showTurnSources('{{ q.id }}')">
-                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                        <span>Sources ({{ q.sources.count }})</span>
-                      </button>
-                    {% endif %}
-                    <button type="button" class="action-chip-btn" onclick="regenerateTurn('{{ q.question|escapejs }}')">
-                      <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                      <span>Regenerate</span>
-                    </button>
-                  </div>
+                  <button type="button" class="text-action-btn" onclick="regenerateTurn('{{ q.question|escapejs }}')">Regenerate</button>
                 </div>
               </div>
             {% endfor %}
           {% endif %}
         </div>
 
-        <!-- Working / Loading Turn Indicator -->
         <div id="loading-turn" class="loading-turn" style="display: none;">
-          <div class="loading-spinner"></div>
-          <span style="font-size: var(--text-sm); color: var(--color-text-secondary); font-weight: 500;">
-            Searching retrieved notes and synthesizing grounded answer...
-          </span>
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <span>Searching your notes and drafting the answer</span>
         </div>
 
-        <!-- Recoverable Error Banner -->
-        <div id="error-banner" class="alert-banner alert-danger" style="display: none; margin: var(--space-4) 0;">
+        <div id="error-banner" class="alert-banner alert-danger" style="display: none;">
           <span id="error-banner-text">An error occurred while answering.</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="retryLastQuestion()">Retry</button>
         </div>
@@ -268,140 +86,99 @@
       </div>
     </div>
 
-    <!-- Bottom Anchored Composer (Section 8) -->
-    <div class="bottom-composer-wrapper" id="bottom-composer-container" {% if not active_conversation or not active_conversation.questions.exists %}style="display: none;"{% endif %}>
+    <div class="composer-wrapper">
       <div class="composer-box">
-        <form id="bottom-ask-form" onsubmit="handleFormSubmit(event, 'bottom')">
-          <textarea
-            id="bottom-question-input"
-            class="composer-textarea"
-            placeholder="Ask a follow-up question..."
-            rows="1"
-            required
-          ></textarea>
-
+        <form id="ask-form">
+          <textarea id="question-input" class="composer-textarea" placeholder="Ask about your documents" rows="1" required aria-label="Ask about your documents"></textarea>
           <div class="composer-controls">
             <div class="composer-tools-left">
-              <button type="button" class="scope-selector-btn" onclick="toggleScopeMenu(event, 'bottom')">
-                <svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                <span class="active-scope-text">All Documents</span>
-                <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <button type="button" class="scope-selector-btn" onclick="toggleScopeMenu(event)" title="Retrieval scope">
+                <span class="active-scope-text">All documents</span>
+                <svg aria-hidden="true" width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
               </button>
-
-              <button type="button" class="composer-attach-btn" onclick="triggerFileUpload()" title="Upload & attach PDF">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+              <button type="button" class="icon-btn" onclick="triggerFileUpload()" title="Upload and attach a PDF" aria-label="Upload a PDF">
+                <svg aria-hidden="true" width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
               </button>
-              <span id="bottom-upload-indicator" style="font-size: 11px; font-family: var(--font-mono); color: var(--color-accent); display: none;"></span>
+              <span id="upload-indicator" class="upload-indicator" style="display: none;"></span>
             </div>
-
             <div class="composer-tools-right">
-              <button type="submit" class="composer-send-btn" id="bottom-send-btn" aria-label="Send question">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+              <button type="submit" class="send-btn" id="send-btn" aria-label="Send question">
+                <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>
               </button>
             </div>
           </div>
         </form>
       </div>
 
-      <!-- Scope Menu for Bottom Composer -->
-      <div id="bottom-scope-dropdown" class="scope-dropdown-menu" style="display: none; bottom: calc(100% + 8px);">
+      <div id="scope-dropdown" class="scope-dropdown-menu" style="display: none;">
         <div class="scope-menu-header">Search target</div>
-        <button type="button" class="scope-item-btn selected" onclick="selectScope('all', 'All Documents')">
-          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-          <span>All Documents</span>
-        </button>
-
+        <button type="button" class="scope-item-btn selected" data-scope-id="" onclick="selectScope('all', 'All documents', '')"><span>All documents</span></button>
         {% if collections %}
-          <div class="scope-menu-header" style="margin-top: 6px;">Collections</div>
+          <div class="scope-menu-header">Collections</div>
           {% for col in collections %}
-            <button type="button" class="scope-item-btn" onclick="selectScope('collection', '{{ col.name|escapejs }}', '{{ col.id }}')">
-              <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-              <span>{{ col.name }}</span>
-            </button>
+            <button type="button" class="scope-item-btn" data-scope-id="{{ col.id }}" onclick="selectScope('collection', '{{ col.name|escapejs }}', '{{ col.id }}')"><span>{{ col.name }}</span></button>
           {% endfor %}
         {% endif %}
-
         {% if ready_docs %}
-          <div class="scope-menu-header" style="margin-top: 6px;">Specific Document</div>
+          <div class="scope-menu-header">Document</div>
           {% for doc in ready_docs %}
-            <button type="button" class="scope-item-btn" onclick="selectScope('doc', '{{ doc.title|escapejs }}', '{{ doc.id }}')">
-              <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ doc.title }}</span>
-            </button>
+            <button type="button" class="scope-item-btn" data-scope-id="{{ doc.id }}" onclick="selectScope('doc', '{{ doc.title|escapejs }}', '{{ doc.id }}')"><span class="scope-item-title">{{ doc.title }}</span></button>
           {% endfor %}
         {% endif %}
       </div>
-    </div>
 
+      <p class="composer-footnote">Answers cite your documents. If they do not cover a question, it says so.</p>
+    </div>
   </div>
 
-  <!-- 3. Contextual Right Source Panel (Section 9) -->
-  <aside class="source-panel panel-closed" id="source-panel" aria-label="Cited Document Sources">
+  <aside class="source-panel panel-closed" id="source-panel" aria-label="Cited sources">
     <div class="source-panel-header">
-      <div class="source-panel-title">
-        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-        <span>Retrieved Sources (<span id="source-count">0</span>)</span>
-      </div>
-      <button type="button" class="source-panel-close-btn" id="close-sources-btn" aria-label="Close sources">&times;</button>
+      <h2 class="source-panel-title">Sources <span class="source-count" id="source-count">0</span></h2>
+      <button type="button" class="icon-btn" id="close-sources-btn" aria-label="Close sources">&times;</button>
     </div>
-
     <div class="source-panel-scroll" id="sources-list-container">
-      <div class="source-empty-state" id="source-empty-notice">
-        Cited source passages with exact page numbers and excerpts will appear here when an answer is grounded in your notes.
-      </div>
+      <p class="source-empty-state" id="source-empty-notice">Cited passages with page numbers appear here when an answer draws on your notes.</p>
     </div>
   </aside>
-
 </div>
 
-<!-- Hidden File Input for PDF Upload from Chat -->
 <input type="file" id="direct-pdf-input" accept="application/pdf" style="display: none;" onchange="handleDirectFileUpload(event)">
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'vendor/katex/katex.min.js' %}"></script>
 <script>
-  // State management
   let activeConversationId = "{% if active_conversation %}{{ active_conversation.id }}{% endif %}";
-  let activeScopeType = "all"; // 'all' | 'collection' | 'doc'
+  let activeScopeType = "all";
   let activeScopeId = "";
-  let activeScopeName = "All Documents";
+  let activeScopeName = "All documents";
   let lastQuestionAsked = "";
-  let currentSourcesMap = {}; // turnId -> array of sources
+  let currentSourcesMap = {};
 
   const homeView = document.getElementById("home-view");
   const conversationView = document.getElementById("conversation-view");
-  const bottomComposerContainer = document.getElementById("bottom-composer-container");
   const conversationViewport = document.getElementById("conversation-viewport");
   const loadingTurn = document.getElementById("loading-turn");
   const errorBanner = document.getElementById("error-banner");
   const errorBannerText = document.getElementById("error-banner-text");
-
   const sourcePanel = document.getElementById("source-panel");
   const toggleSourcesBtn = document.getElementById("toggle-sources-btn");
   const closeSourcesBtn = document.getElementById("close-sources-btn");
   const sourceCountSpan = document.getElementById("source-count");
   const topbarSourceBadge = document.getElementById("topbar-source-badge");
   const sourcesListContainer = document.getElementById("sources-list-container");
-  const sourceEmptyNotice = document.getElementById("source-empty-notice");
+  const input = document.getElementById("question-input");
+  const sendBtn = document.getElementById("send-btn");
+  const askForm = document.getElementById("ask-form");
 
-  const homeInput = document.getElementById("home-question-input");
-  const bottomInput = document.getElementById("bottom-question-input");
-  const homeSendBtn = document.getElementById("home-send-btn");
-  const bottomSendBtn = document.getElementById("bottom-send-btn");
-
-  // Handle URL Query Parameters (e.g. ?doc=UUID or ?collection=UUID)
   const initialDocParam = "{{ selected_doc_id|escapejs }}";
   const initialColParam = "{{ selected_collection_id|escapejs }}";
-
-  if (initialDocParam) {
-    const docBtn = document.querySelector(`.scope-item-btn[onclick*="${initialDocParam}"]`);
-    if (docBtn) docBtn.click();
-  } else if (initialColParam) {
-    const colBtn = document.querySelector(`.scope-item-btn[onclick*="${initialColParam}"]`);
-    if (colBtn) colBtn.click();
+  const wantedScope = initialDocParam || initialColParam;
+  if (wantedScope) {
+    const btn = document.querySelector(`.scope-item-btn[data-scope-id="${wantedScope}"]`);
+    if (btn) btn.click();
   }
 
-  // Prepopulate sources from SSR if active_conversation has questions
   {% if active_conversation %}
     {% for q in active_conversation.questions.all %}
       currentSourcesMap["{{ q.id }}"] = [
@@ -416,7 +193,6 @@
         {% endfor %}
       ];
     {% endfor %}
-    // If last turn has sources, load them into the sources panel
     {% with last_q=active_conversation.questions.last %}
       {% if last_q and last_q.sources.exists %}
         showTurnSources("{{ last_q.id }}", false);
@@ -424,269 +200,123 @@
     {% endwith %}
   {% endif %}
 
-  // Auto-grow textarea functionality
   function setupAutoGrow(textarea) {
     if (!textarea) return;
     textarea.addEventListener("input", () => {
       textarea.style.height = "auto";
       textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
     });
-    // Submit on Enter (unless Shift is pressed)
     textarea.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        const form = textarea.closest("form");
-        if (form) form.dispatchEvent(new Event("submit", { cancelable: true }));
+        askForm.dispatchEvent(new Event("submit", { cancelable: true }));
       }
     });
   }
-  setupAutoGrow(homeInput);
-  setupAutoGrow(bottomInput);
+  setupAutoGrow(input);
+  askForm.addEventListener("submit", handleFormSubmit);
 
-  // Scope Selection
-  function toggleScopeMenu(e, location) {
-    e.stopPropagation();
-    const dropdown = document.getElementById(`${location}-scope-dropdown`);
+  function toggleScopeMenu(e) {
+    if (e) e.stopPropagation();
+    const dropdown = document.getElementById("scope-dropdown");
     if (!dropdown) return;
-    const isVisible = dropdown.style.display === "flex";
-    document.querySelectorAll(".scope-dropdown-menu").forEach(d => d.style.display = "none");
-    dropdown.style.display = isVisible ? "none" : "flex";
+    dropdown.style.display = dropdown.style.display === "flex" ? "none" : "flex";
   }
-
   document.addEventListener("click", () => {
-    document.querySelectorAll(".scope-dropdown-menu").forEach(d => d.style.display = "none");
+    const dropdown = document.getElementById("scope-dropdown");
+    if (dropdown) dropdown.style.display = "none";
   });
 
   function selectScope(type, label, id = "") {
     activeScopeType = type;
     activeScopeId = id;
     activeScopeName = label;
-
     document.querySelectorAll(".active-scope-text").forEach(el => el.textContent = label);
     const topbarLabel = document.getElementById("current-scope-label");
     if (topbarLabel) topbarLabel.textContent = label;
-
-    // Highlight selected item in menus
     document.querySelectorAll(".scope-item-btn").forEach(btn => {
-      btn.classList.toggle("selected", btn.textContent.trim().includes(label));
+      btn.classList.toggle("selected", btn.dataset.scopeId === id && btn.textContent.trim().includes(label));
     });
-    document.querySelectorAll(".scope-dropdown-menu").forEach(d => d.style.display = "none");
+    const dropdown = document.getElementById("scope-dropdown");
+    if (dropdown) dropdown.style.display = "none";
   }
 
-  // Direct File Upload from Composer
   function triggerFileUpload() {
-    const input = document.getElementById("direct-pdf-input");
-    if (input) input.click();
+    const el = document.getElementById("direct-pdf-input");
+    if (el) el.click();
   }
 
   async function handleDirectFileUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
-
-    const indicators = [
-      document.getElementById("home-upload-indicator"),
-      document.getElementById("bottom-upload-indicator")
-    ];
-
-    indicators.forEach(ind => {
-      if (ind) {
-        ind.style.display = "inline";
-        ind.textContent = `Uploading ${file.name.slice(0, 18)}...`;
-      }
-    });
-
+    const indicator = document.getElementById("upload-indicator");
+    if (indicator) { indicator.style.display = "inline"; indicator.textContent = `Uploading ${file.name}`; }
     const formData = new FormData();
     formData.append("file", file);
     formData.append("title", file.name.replace(/\.[^/.]+$/, ""));
-
     try {
       const res = await fetch("/api/v1/documents/", {
         method: "POST",
         headers: { "X-CSRFToken": getCsrfToken() },
         body: formData,
       });
-
       if (!res.ok) {
-        indicators.forEach(ind => { if (ind) ind.textContent = "Upload failed"; });
+        if (indicator) indicator.textContent = "Upload failed";
         showToast("PDF upload failed", "error");
         return;
       }
-
       const docData = await res.json();
-      indicators.forEach(ind => {
-        if (ind) {
-          ind.textContent = `Attached: ${docData.title.slice(0, 15)}...`;
-          setTimeout(() => ind.style.display = "none", 3000);
-        }
-      });
-
-      showToast(`Uploaded "${docData.title}". Processing started.`, "success");
-      // Auto-select this newly uploaded document as the retrieval scope!
+      showToast(`Uploaded "${docData.title}"`, "success");
       selectScope("doc", docData.title, docData.id);
-
+      const hint = document.querySelector(".upload-hint");
+      if (hint) hint.style.display = "none";
     } catch (err) {
-      indicators.forEach(ind => { if (ind) ind.textContent = "Network error"; });
+      if (indicator) indicator.textContent = "Network error";
       showToast("Network error uploading PDF", "error");
     } finally {
       e.target.value = "";
+      setTimeout(() => { if (indicator) indicator.style.display = "none"; }, 3000);
     }
   }
 
-  // Prompt suggestion click
   function populatePrompt(text) {
-    if (homeInput) {
-      homeInput.value = text;
-      homeInput.focus();
-      homeInput.dispatchEvent(new Event("input"));
-    }
+    if (!input) return;
+    input.value = text;
+    input.focus();
+    input.dispatchEvent(new Event("input"));
   }
 
-  // Gemini Segmented Mode Switcher (Chat vs Task)
-  let currentPromptMode = "chat";
-  function switchPromptMode(mode) {
-    currentPromptMode = mode;
-    const chatPill = document.getElementById("mode-chat-pill");
-    const taskPill = document.getElementById("mode-task-pill");
-    const suggestionsContainer = document.getElementById("gemini-suggestions-container");
-
-    if (chatPill) chatPill.classList.toggle("active", mode === "chat");
-    if (taskPill) taskPill.classList.toggle("active", mode === "task");
-
-    if (suggestionsContainer) {
-      if (mode === "task") {
-        suggestionsContainer.innerHTML = `
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Generate a structured 1-page revision sheet with key bullet points.')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-            </div>
-            <span class="suggestion-text">Generate a structured 1-page revision sheet</span>
-          </button>
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Extract all numerical formulas, variables, and units into a cheat-sheet table.')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            </div>
-            <span class="suggestion-text">Extract formulas &amp; variables into a summary table</span>
-          </button>
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Create a 5-question multiple choice test with explanations.')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-            <span class="suggestion-text">Create a 5-question practice test with explanations</span>
-          </button>
-        `;
-      } else {
-        suggestionsContainer.innerHTML = `
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Create a study guide and summary of key concepts from my notes.')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>
-            </div>
-            <span class="suggestion-text">Create a study guide and key summary</span>
-          </button>
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('What are the key concepts and formulas to memorize from my uploaded materials?')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-            </div>
-            <span class="suggestion-text">What are the key concepts and formulas to memorize?</span>
-          </button>
-          <button type="button" class="gemini-suggestion-item" onclick="populatePrompt('Walk me through a difficult concept step by step with concrete examples.')">
-            <div class="suggestion-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-            </div>
-            <span class="suggestion-text">Walk me through a hard concept step by step</span>
-          </button>
-        `;
-      }
-    }
-  }
-
-  // Voice Input helper (SpeechRecognition or fallback)
-  function toggleVoiceInput(location) {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const input = location === "home" ? homeInput : bottomInput;
-    if (!SpeechRecognition) {
-      showToast("Voice recognition is not supported in this browser. Please type your question.", "info");
-      if (input) input.focus();
-      return;
-    }
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = "en-US";
-
-      showToast("Listening... Speak your study question.", "info");
-      recognition.start();
-
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        if (input) {
-          input.value = transcript;
-          input.focus();
-          input.dispatchEvent(new Event("input"));
-        }
-      };
-      recognition.onerror = () => {
-        showToast("Voice recognition stopped.", "info");
-      };
-    } catch (_) {
-      showToast("Could not access microphone.", "error");
-    }
-  }
-
-  // Form Submission
-  async function handleFormSubmit(e, location) {
+  async function handleFormSubmit(e) {
     e.preventDefault();
-    const input = location === "home" ? homeInput : bottomInput;
-    const sendBtn = location === "home" ? homeSendBtn : bottomSendBtn;
     const qText = input.value.trim();
     if (!qText) return;
-
     lastQuestionAsked = qText;
     input.value = "";
     input.style.height = "auto";
     sendBtn.disabled = true;
 
-    // Transition Home View to Conversation View if on first question
     if (homeView.style.display !== "none") {
       homeView.style.display = "none";
       conversationView.style.display = "flex";
-      bottomComposerContainer.style.display = "block";
     }
-
-    // Append user question bubble immediately
     appendUserMessage(qText);
     loadingTurn.style.display = "flex";
     errorBanner.style.display = "none";
     scrollToBottom();
 
-    // Prepare payload
-    const payload = {
-      question: qText,
-      top_k: 5,
-    };
-
-    if (activeConversationId) {
-      payload.conversation_id = activeConversationId;
-    }
-    if (activeScopeType === "doc" && activeScopeId) {
-      payload.document_ids = [activeScopeId];
-    } else if (activeScopeType === "collection" && activeScopeId) {
-      payload.collection_id = activeScopeId;
-    }
+    const payload = { question: qText, top_k: 5 };
+    if (activeConversationId) payload.conversation_id = activeConversationId;
+    if (activeScopeType === "doc" && activeScopeId) payload.document_ids = [activeScopeId];
+    else if (activeScopeType === "collection" && activeScopeId) payload.collection_id = activeScopeId;
 
     try {
       const res = await fetch("/api/v1/ask/", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": getCsrfToken(),
-        },
+        headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
         body: JSON.stringify(payload),
       });
-
       loadingTurn.style.display = "none";
       sendBtn.disabled = false;
-
       if (!res.ok) {
         let errDetail = "An error occurred while answering your question.";
         try {
@@ -695,66 +325,53 @@
         } catch (_) { errDetail = `Server error HTTP ${res.status}`; }
         errorBannerText.textContent = errDetail;
         errorBanner.style.display = "flex";
-        // Restore input for retry
-        bottomInput.value = qText;
-        bottomInput.focus();
+        input.value = qText;
+        input.focus();
         return;
       }
-
       const data = await res.json();
-
-      // If new conversation was created on backend, update URL and state
       if (data.conversation_id && data.conversation_id !== activeConversationId) {
         activeConversationId = data.conversation_id;
         window.history.pushState(null, "", `/c/${activeConversationId}/`);
-        // Update topbar title
         const topbarTitle = document.getElementById("topbar-title");
         if (topbarTitle && data.conversation_title) topbarTitle.textContent = data.conversation_title;
-        // Prepend to sidebar recent history if not present
         addConversationToSidebar(data.conversation_id, data.conversation_title || qText);
       }
-
-      // Store turn sources
       const turnId = data.question_id || ("turn-" + Date.now());
       currentSourcesMap[turnId] = data.sources || [];
-
-      // Append assistant answer
       appendAssistantMessage(turnId, data.answer, data.grounded, data.insufficient_context, data.sources || []);
-
-      // If answer has sources, auto-update sources panel and badge
-      if (data.sources && data.sources.length) {
-        showTurnSources(turnId, false);
-      }
-
+      if (data.sources && data.sources.length) showTurnSources(turnId, false);
       scrollToBottom();
-      bottomInput.focus();
-
+      input.focus();
     } catch (err) {
       loadingTurn.style.display = "none";
       sendBtn.disabled = false;
       errorBannerText.textContent = "Network error connecting to StudyVault.";
       errorBanner.style.display = "flex";
-      bottomInput.value = qText;
+      input.value = qText;
     }
   }
 
   function retryLastQuestion() {
     errorBanner.style.display = "none";
-    if (bottomInput.value.trim()) {
-      document.getElementById("bottom-ask-form").dispatchEvent(new Event("submit"));
+    if (lastQuestionAsked) {
+      input.value = lastQuestionAsked;
+      askForm.dispatchEvent(new Event("submit", { cancelable: true }));
     }
   }
 
   function regenerateTurn(question) {
-    bottomInput.value = question;
-    document.getElementById("bottom-ask-form").dispatchEvent(new Event("submit"));
+    input.value = question;
+    askForm.dispatchEvent(new Event("submit", { cancelable: true }));
   }
 
-  // DOM Appenders
   function appendUserMessage(text) {
     const turn = document.createElement("div");
     turn.className = "message-turn user-turn";
-    turn.innerHTML = `<div class="user-message-bubble">${escapeHtml(text)}</div>`;
+    const bubble = document.createElement("div");
+    bubble.className = "user-message-bubble";
+    bubble.textContent = text;
+    turn.appendChild(bubble);
     conversationView.appendChild(turn);
   }
 
@@ -763,126 +380,85 @@
     turn.className = "message-turn assistant-turn";
     turn.id = `turn-a-${turnId}`;
     turn.dataset.turnId = turnId;
-
-    const badgeClass = isGrounded ? "badge-grounded" : "badge-abstained";
-    const badgeText = isGrounded ? "Grounded" : "Abstained";
-
     let abstentionHtml = "";
     if (isInsufficient || !isGrounded) {
       abstentionHtml = `
         <div class="abstention-banner">
-          <div class="abstention-title">Insufficient evidence in uploaded notes</div>
-          <div class="abstention-text">
-            The assistant could not find enough relevant passages in your notes to answer confidently. Try searching all documents or rephrasing with specific terminology from your materials.
-          </div>
-        </div>
-      `;
+          <div class="abstention-title">Not enough in your notes</div>
+          <p class="abstention-text">The selected documents do not cover this yet. Try searching all documents, or rephrase with the exact terms from your notes.</p>
+        </div>`;
     }
-
-    const renderedHtml = renderMarkdown(rawAnswer, sources);
-
+    const badgeClass = isGrounded ? "badge-grounded" : "badge-abstained";
+    const badgeText = isGrounded ? "From your notes" : "No supporting passages";
     turn.innerHTML = `
-      <div class="assistant-response-card">
-        <div class="assistant-header-meta">
-          <div class="brand-symbol" style="width: 22px; height: 22px; font-size: 10px;">SV</div>
-          <span style="font-weight: 600; font-size: var(--text-sm); color: var(--color-text);">StudyVault</span>
-          <span class="assistant-badge ${badgeClass}">${badgeText}</span>
-        </div>
-
-        ${abstentionHtml}
-
-        <div class="assistant-body rendered-markdown">${renderedHtml}</div>
-
-        <div class="assistant-actions-bar">
-          <button type="button" class="action-chip-btn" onclick="copyTurnAnswer('${turnId}')">
-            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            <span>Copy</span>
-          </button>
-          ${sources && sources.length ? `
-            <button type="button" class="action-chip-btn" onclick="showTurnSources('${turnId}')">
-              <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-              <span>Sources (${sources.length})</span>
-            </button>
-          ` : ''}
-          <button type="button" class="action-chip-btn" onclick="regenerateTurn('${escapeHtml(lastQuestionAsked)}')">
-            <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            <span>Regenerate</span>
-          </button>
-        </div>
-      </div>
-    `;
-
+      <div class="assistant-meta"><span>Answer</span><span class="turn-badge ${badgeClass}">${badgeText}</span></div>
+      ${abstentionHtml}
+      <div class="assistant-body rendered-markdown">${renderMarkdown(rawAnswer, sources)}</div>
+      <div class="turn-actions">
+        <button type="button" class="text-action-btn" onclick="copyTurnAnswer('${turnId}')">Copy</button>
+        ${sources && sources.length ? `<button type="button" class="text-action-btn" onclick="showTurnSources('${turnId}')">Sources (${sources.length})</button>` : ''}
+        <button type="button" class="text-action-btn" onclick="regenerateTurn('${escapeHtml(lastQuestionAsked)}')">Regenerate</button>
+      </div>`;
     conversationView.appendChild(turn);
+    renderMathIn(turn);
   }
 
   function scrollToBottom() {
-    conversationViewport.scrollTop = conversationViewport.scrollHeight;
+    requestAnimationFrame(() => { conversationViewport.scrollTop = conversationViewport.scrollHeight; });
   }
 
-  // Copy Answer
-  function copyTurnAnswer(turnId) {
+  async function copyTurnAnswer(turnId) {
     const turnEl = document.getElementById(`turn-a-${turnId}`);
     if (!turnEl) return;
     const bodyEl = turnEl.querySelector(".assistant-body");
     if (!bodyEl) return;
-    navigator.clipboard.writeText(bodyEl.innerText || bodyEl.textContent);
-    showToast("Answer copied to clipboard", "success");
-  }
-
-  // Sources Panel Handling
-  function toggleSourcePanel(forceOpen) {
-    const isClosed = sourcePanel.classList.contains("panel-closed");
-    const open = forceOpen !== undefined ? forceOpen : isClosed;
-    if (open) {
-      sourcePanel.classList.remove("panel-closed");
-    } else {
-      sourcePanel.classList.add("panel-closed");
+    const text = bodyEl.innerText || bodyEl.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Answer copied", "success");
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (__) { ok = false; }
+      ta.remove();
+      showToast(ok ? "Answer copied" : "Copy failed", ok ? "success" : "error");
     }
   }
 
-  toggleSourcesBtn.addEventListener("click", () => toggleSourcePanel());
-  closeSourcesBtn.addEventListener("click", () => toggleSourcePanel(false));
+  function toggleSourcePanel(forceOpen) {
+    const open = forceOpen !== undefined ? forceOpen : sourcePanel.classList.contains("panel-closed");
+    sourcePanel.classList.toggle("panel-closed", !open);
+  }
+  if (toggleSourcesBtn) toggleSourcesBtn.addEventListener("click", () => toggleSourcePanel());
+  if (closeSourcesBtn) closeSourcesBtn.addEventListener("click", () => toggleSourcePanel(false));
 
   function showTurnSources(turnId, openPanel = true) {
     const sources = currentSourcesMap[turnId] || [];
     sourceCountSpan.textContent = sources.length;
-
     if (sources.length > 0) {
       topbarSourceBadge.style.display = "inline-flex";
       topbarSourceBadge.textContent = sources.length;
     } else {
       topbarSourceBadge.style.display = "none";
     }
-
     if (!sources.length) {
-      sourcesListContainer.innerHTML = `
-        <div class="source-empty-state">
-          No document sources cited for this response.
-        </div>
-      `;
+      sourcesListContainer.innerHTML = `<p class="source-empty-state">No document sources cited for this response.</p>`;
     } else {
       sourcesListContainer.innerHTML = sources.map((s, idx) => `
-        <div class="source-card" id="source-card-${turnId}-${idx}">
-          <div class="source-card-header">
-            <span class="source-card-doc" title="${escapeHtml(s.document_title)}">
-              ${escapeHtml(s.document_title)}
-            </span>
-            <span class="source-card-page">
-              ${s.page ? `Page ${s.page}` : 'Section'}
-            </span>
+        <article class="source-card" id="source-card-${turnId}-${idx}">
+          <div class="source-card-head">
+            <span class="source-card-doc" title="${escapeHtml(s.document_title)}">${escapeHtml(s.document_title)}</span>
+            <span class="source-card-page">${s.page ? `Page ${s.page}` : 'Section'}</span>
           </div>
-          <div class="source-card-excerpt">
-            &ldquo;${escapeHtml(s.excerpt)}&rdquo;
-          </div>
-          <div class="source-card-actions">
-            <a href="/library/documents/${s.document_id}/preview/" target="_blank" class="source-open-btn">
-              View Document &rarr;
-            </a>
-          </div>
-        </div>
-      `).join("");
+          <p class="source-card-excerpt">&ldquo;${escapeHtml(s.excerpt)}&rdquo;</p>
+          <a href="/library/documents/${s.document_id}/preview/" target="_blank" class="source-open-btn">View document</a>
+        </article>`).join("");
     }
-
     if (openPanel) toggleSourcePanel(true);
   }
 
@@ -896,11 +472,9 @@
     }
   }
 
-  // Sidebar dynamic update on new conversation
   function addConversationToSidebar(id, title) {
     const placeholder = document.getElementById("history-empty-placeholder");
     if (placeholder) placeholder.remove();
-
     let todayGroup = document.querySelector(".history-group");
     if (!todayGroup || !todayGroup.textContent.includes("Today")) {
       const scrollable = document.getElementById("history-scrollable");
@@ -909,90 +483,163 @@
       todayGroup.innerHTML = `<div class="history-group-label">Today</div>`;
       if (scrollable) scrollable.prepend(todayGroup);
     }
-
     const itemWrapper = document.createElement("div");
     itemWrapper.className = "history-item-wrapper active";
     itemWrapper.dataset.convId = id;
     itemWrapper.innerHTML = `
-      <a href="/c/${id}/" class="history-item-link" title="${escapeHtml(title)}">
-        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-        </svg>
-        <span class="history-item-text">${escapeHtml(title)}</span>
-      </a>
-      <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '${id}', '${escapeHtml(title)}')">
-        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-      </button>
-    `;
-    todayGroup.insertBefore(itemWrapper, todayGroup.children[1] || null);
+      <a href="/c/${id}/" class="history-item-link" title="${escapeHtml(title)}"><span class="history-item-text">${escapeHtml(title)}</span></a>
+      <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '${id}', '${escapeHtml(title)}')"><svg aria-hidden="true" width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
+    todayGroup.appendChild(itemWrapper);
   }
 
-  // Fast & Secure Client-Side Markdown Parser
+  // Inline formatting with math and code protected from emphasis rules.
+  // Math segments become tokens rendered directly by KaTeX (katex.render),
+  // so only heuristic-approved $...$ counts as math and currency like
+  // "$5 and $10" in prose stays literal.
+  const mathTokenStore = [];
+  function formatInline(text) {
+    const codeTokens = [];
+    let work = String(text);
+    // Protect code spans first so dollar signs inside them stay literal,
+    // then math so emphasis rules cannot mangle subscripts/superscripts.
+    work = work.replace(/`([^`]+)`/g, (m, code) => {
+      codeTokens.push(`<code>${escapeHtml(code)}</code>`);
+      return `\u0003${codeTokens.length - 1}\u0004`;
+    });
+    work = work.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$([^$\n]+?)\$/g, (m, singleInner) => {
+      let tex = m;
+      let display = false;
+      if (m.startsWith("$$")) { tex = m.slice(2, -2); display = true; }
+      else if (m.startsWith("\\[")) { tex = m.slice(2, -2); display = true; }
+      else if (m.startsWith("\\(")) { tex = m.slice(2, -2); }
+      else {
+        const mathy = /\\|\^|_|=|<|>|\(|\)|\b(sin|cos|tan|log|ln|exp|sum|max|min|argmin|argmax|theta|alpha|beta|gamma|lambda|mu|sigma|pi|epsilon|delta|tau)\b|^\s*[a-zA-Z]\s*$/.test(singleInner);
+        if (!mathy) return m; // e.g. prices like "$5 and $10" stay literal
+        tex = singleInner;
+      }
+      mathTokenStore.push({ tex: tex, display: display });
+      return `\u0001${mathTokenStore.length - 1}\u0002`;
+    });
+    let out = escapeHtml(work);
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+    out = out.replace(/(^|[^"])(https?:\/\/[^\s<]+)/g, (m, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+    out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    out = out.replace(/(^|[^_\w])_([^_\n]+)_/g, "$1<em>$2</em>");
+    out = out.replace(/\u0001(\d+)\u0002/g, (m, i) => `<span class="math-token" data-math-index="${i}"></span>`);
+    out = out.replace(/\u0003(\d+)\u0004/g, (m, i) => codeTokens[Number(i)]);
+    return out;
+  }
+
+  function renderMathIn(container) {
+    if (!window.katex || !container) return;
+    container.querySelectorAll(".math-token").forEach((span) => {
+      const token = mathTokenStore[Number(span.dataset.mathIndex)];
+      if (!token) return;
+      try {
+        if (token.display) span.classList.add("math-display-token");
+        window.katex.render(token.tex, span, { displayMode: token.display, throwOnError: false });
+      } catch (e) {
+        span.textContent = token.tex;
+      }
+    });
+  }
+
   function renderMarkdown(text, sources = []) {
     if (!text) return "";
+    const lines = String(text).replace(/\r\n/g, "\n").split("\n");
+    const html = [];
+    let para = [];
+    let list = null;
+    let quote = [];
+    let table = null;
+    let inCode = false;
+    let codeLang = "";
+    let codeBuf = [];
 
-    // Escape raw HTML first to prevent XSS
-    let escaped = escapeHtml(text);
+    const flushPara = () => { if (para.length) { html.push(`<p>${formatInline(para.join(" "))}</p>`); para = []; } };
+    const flushList = () => { if (list) { html.push(`<${list.type}>${list.items.map(i => `<li>${formatInline(i)}</li>`).join("")}</${list.type}>`); list = null; } };
+    const flushQuote = () => { if (quote.length) { html.push(`<blockquote>${quote.map(q => formatInline(q)).join("<br>")}</blockquote>`); quote = []; } };
+    const flushTable = () => {
+      if (!table) return;
+      const head = table.head.map(c => `<th>${formatInline(c)}</th>`).join("");
+      const body = table.rows.map(r => `<tr>${r.map(c => `<td>${formatInline(c)}</td>`).join("")}</tr>`).join("");
+      html.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
+      table = null;
+    };
+    const flushAll = () => { flushPara(); flushList(); flushQuote(); flushTable(); };
+    const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(line) && line.includes("-") && line.includes("|");
+    const splitRow = (line) => {
+      let s = line.trim();
+      if (s.startsWith("|")) s = s.slice(1);
+      if (s.endsWith("|")) s = s.slice(0, -1);
+      return s.split("|").map(c => c.trim());
+    };
 
-    // Code blocks ```code```
-    escaped = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (match, lang, code) => {
-      return `<pre><code class="language-${lang}">${code}</code></pre>`;
-    });
-
-    // Inline code `code`
-    escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-    // Headings
-    escaped = escaped.replace(/^### (.*$)/gim, '<h3>$1</h3>');
-    escaped = escaped.replace(/^## (.*$)/gim, '<h2>$1</h2>');
-    escaped = escaped.replace(/^# (.*$)/gim, '<h1>$1</h1>');
-
-    // Bold & Italics
-    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    escaped = escaped.replace(/\*(.*?)\*/g, '<em>$1</em>');
-
-    // Blockquotes
-    escaped = escaped.replace(/^>(.*$)/gim, '<blockquote>$1</blockquote>');
-
-    // Bullet lists
-    escaped = escaped.replace(/^\s*[-*]\s+(.*$)/gim, '<li>$1</li>');
-    escaped = escaped.replace(/(<li>.*<\/li>)/gim, '<ul>$1</ul>');
-    escaped = escaped.replace(/<\/ul>\s*<ul>/gim, '');
-
-    // Ordered lists
-    escaped = escaped.replace(/^\s*\d+\.\s+(.*$)/gim, '<li>$1</li>');
-
-    // Linkify Citations: [Document: "...", Page X] or [..., p. X]
-    if (sources && sources.length) {
-      sources.forEach((src, idx) => {
-        const docTitle = escapeHtml(src.document_title);
-        const pageText = src.page ? `p. ${src.page}` : '';
-        const searchPattern = new RegExp(`\\[(${docTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\]]*)\\]`, 'gi');
-        escaped = escaped.replace(searchPattern, (m, label) => {
-          return `<button type="button" class="inline-citation" onclick="highlightSourceCard('source-card-${src.chunk_id || idx}')" title="Inspect source excerpt">📖 ${label}</button>`;
-        });
-      });
-    }
-
-    // Generic bracket citations [Title, p. X]
-    escaped = escaped.replace(/\[([A-Z0-9a-z\s_-]+,\s*(?:p\.\s*\d+|Page\s*\d+))\]/g, (match, citeText) => {
-      return `<button type="button" class="inline-citation" onclick="toggleSourcePanel(true)" title="Inspect source">📖 ${citeText}</button>`;
-    });
-
-    // Paragraph line breaks
-    escaped = escaped.split(/\n\n+/).map(p => {
-      if (p.startsWith("<h") || p.startsWith("<pre") || p.startsWith("<ul") || p.startsWith("<ol") || p.startsWith("<blockquote")) {
-        return p;
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      if (inCode) {
+        if (/^\s*```/.test(line)) {
+          html.push(`<pre><code class="language-${codeLang}">${escapeHtml(codeBuf.join("\n"))}</code></pre>`);
+          inCode = false; codeBuf = [];
+        } else {
+          codeBuf.push(line);
+        }
+        continue;
       }
-      return `<p>${p.replace(/\n/g, "<br>")}</p>`;
-    }).join("");
+      const fence = line.trim().match(/^```([a-zA-Z0-9_-]*)/);
+      if (fence) { flushAll(); inCode = true; codeLang = fence[1] || ""; codeBuf = []; continue; }
 
-    return escaped;
+      if (line.includes("|") && idx + 1 < lines.length && isTableSep(lines[idx + 1])) {
+        flushAll();
+        table = { head: splitRow(line), rows: [] };
+        idx++;
+        continue;
+      }
+      if (table) {
+        if (line.trim() && line.includes("|")) { table.rows.push(splitRow(line)); continue; }
+        flushTable();
+      }
+
+      const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
+      if (heading) { flushAll(); const lvl = Math.min(heading[1].length, 3); html.push(`<h${lvl}>${formatInline(heading[2].trim())}</h${lvl}>`); continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushAll(); html.push("<hr>"); continue; }
+
+      const quoteMatch = line.match(/^\s*>\s?(.*)$/);
+      if (quoteMatch) { flushPara(); flushList(); quote.push(quoteMatch[1]); continue; }
+
+      const ulMatch = line.match(/^\s*[-*•]\s+(.*)$/);
+      if (ulMatch) {
+        flushPara(); flushQuote();
+        if (!list || list.type !== "ul") { flushList(); list = { type: "ul", items: [] }; }
+        list.items.push(ulMatch[1]);
+        continue;
+      }
+      const olMatch = line.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (olMatch) {
+        flushPara(); flushQuote();
+        if (!list || list.type !== "ol") { flushList(); list = { type: "ol", items: [] }; }
+        list.items.push(olMatch[1]);
+        continue;
+      }
+      if (!line.trim()) { flushAll(); continue; }
+      flushList(); flushQuote(); flushTable();
+      para.push(line.trim());
+    }
+    if (inCode) html.push(`<pre><code class="language-${codeLang}">${escapeHtml(codeBuf.join("\n"))}</code></pre>`);
+    flushAll();
+
+    let out = html.join("\n");
+    out = out.replace(/\[([A-Z0-9a-z\s_-]+,\s*(?:p\.\s*\d+|Page\s*\d+))\]/g, (match, citeText) =>
+      `<button type="button" class="inline-citation" onclick="toggleSourcePanel(true)" title="Inspect source">${citeText}</button>`);
+    return out;
   }
 
-  // Initial render of existing markdown on page load
   document.querySelectorAll(".rendered-markdown").forEach(el => {
     el.innerHTML = renderMarkdown(el.textContent.trim());
+    renderMathIn(el);
   });
+  scrollToBottom();
 </script>
 {% endblock %}

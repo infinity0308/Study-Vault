@@ -4,421 +4,166 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}StudyVault — Study from your own sources{% endblock %}</title>
+  <meta name="description" content="StudyVault is a personal study chat that answers questions only from your own PDF notes, with the cited passages beside each answer.">
+  <link rel="icon" type="image/png" sizes="512x512" href="{% static 'icons/studyvault-icon.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'icons/studyvault-icon.png' %}">
+  <title>{% block title %}StudyVault{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="{% if user.is_authenticated %}app-authenticated{% else %}app-public{% endif %}">
-
+<body>
   <div class="app-layout" id="app-layout">
-    {% if user.is_authenticated %}
-    <!-- Mobile Backdrop Overlay -->
     <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
 
-    <!-- Collapsible Modern Sidebar (Image 1 & 3 MediVault Style) -->
-    <aside class="app-sidebar" id="app-sidebar" aria-label="Main Application Sidebar">
-      <!-- Sidebar Header -->
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Library and conversations">
       <div class="sidebar-header">
-        <a href="{% url 'home' %}" class="sidebar-brand" title="StudyVault Home">
-          <div class="brand-symbol">SV</div>
-          <span class="brand-name">Study<span style="color: red;">Vault</span></span>
+        <a href="{% url 'home' %}" class="sidebar-brand" title="StudyVault chat">
+          <img class="brand-icon-img" src="{% static 'icons/studyvault-icon.png' %}" alt="" width="32" height="32">
+          <span class="brand-name">StudyVault</span>
         </a>
-        <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="Collapse sidebar" title="Toggle sidebar">
-          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
-          </svg>
+      </div>
+
+      <div class="sidebar-actions">
+        <a href="{% url 'home' %}" class="sidebar-action" id="sidebar-new-chat-btn" title="New chat">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 4v16m8-8H4"/></svg>
+          <span class="nav-label">New chat</span>
+        </a>
+        <button type="button" class="sidebar-action" id="sidebar-search-btn" title="Search chats">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <span class="nav-label">Search chats</span>
+          <kbd class="shortcut-pill">Ctrl K</kbd>
         </button>
       </div>
 
-      <!-- Category Label with 100% Safe/Grounded Pill (Image 1 style) -->
-      <div class="sidebar-section-row">
-        <span class="sidebar-section-title">STUDY SERVICES</span>
-        <span class="sidebar-section-tag">100% Safe</span>
-      </div>
+      <div class="sidebar-divider" aria-hidden="true"></div>
 
-      <!-- Highlighted Active Hub Item (Image 1 Dashboard & Hub style) -->
-      <div class="sidebar-nav-highlight-wrap">
-        <a href="{% url 'home' %}" class="sidebar-nav-highlight {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'root_conversation_detail' or request.resolver_match.url_name == 'overview' %}active{% endif %}" title="Dashboard & Study Hub">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-          </svg>
-          <span class="nav-label">Dashboard &amp; Hub</span>
+      <nav class="sidebar-nav" aria-label="Workspace">
+        <a href="{% url 'home' %}" class="nav-item {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'root_conversation_detail' or request.resolver_match.url_name == 'ask' %}active{% endif %}">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span class="nav-label">Chat</span>
         </a>
-      </div>
-
-      <!-- Main Navigation Links (Preserving all current content) -->
-      <nav class="sidebar-nav" aria-label="Study Workspace Links">
-        <a href="{% url 'library:document_list' %}" class="nav-item {% if request.resolver_match.url_name == 'document_list' %}active{% endif %}" title="Lab Reports & Study Vault">
-          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
-          </svg>
-          <span class="nav-label">Notes &amp; Vault</span>
-          <span class="sidebar-mini-tag">PDF</span>
+        <a href="{% url 'library:document_list' %}" class="nav-item {% if request.resolver_match.url_name == 'document_list' %}active{% endif %}">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="nav-label">Documents</span>
+          {% if sidebar_docs %}<span class="nav-count">{{ sidebar_docs|length }}</span>{% endif %}
         </a>
-
-        <a href="{% url 'library:collections' %}" class="nav-item {% if 'collections' in request.path %}active{% endif %}" title="Subject Collections">
-          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-          </svg>
+        <a href="{% url 'library:collections' %}" class="nav-item {% if request.resolver_match.url_name == 'collections' %}active{% endif %}">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
           <span class="nav-label">Collections</span>
         </a>
       </nav>
 
-      
-
-      <!-- Feature Card (Free Sample Pickup style from Image 1) -->
-      <!-- <div class="sidebar-promo-card">
-        <div class="promo-card-title">
-          <div class="promo-icon-box">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-            </svg>
-          </div>
-          <span>Grounded AI Study</span>
-        </div>
-        <p class="promo-card-desc">
-          Safe, cited answers synthesized directly from your study notes and textbooks.
-        </p>
-        <div class="promo-card-footer">
-          <span class="promo-tag-text">Reports in 24 Hrs</span>
-          <a href="{% url 'home' %}" class="promo-link-action">Study &rsaquo;</a>
-        </div>
-      </div> -->
-
-      <!-- Saved Conversation History (Preserving all history groups and menu options) -->
-      <div class="sidebar-history-container" aria-label="Conversation History">
-
-        <!-- Primary Actions (Preserved) -->
-        <div class="sidebar-actions" style ="margin-top: 10px;">
-          <a href="{% url 'home' %}" class="sidebar-action-btn primary-new-chat" id="sidebar-new-chat-btn" title="New chat (Ctrl+Shift+O)">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
-            <span class="action-label">New chat</span>
-          </a>
-
-          <button type="button" class="sidebar-action-btn" id="sidebar-search-btn" title="Search chats (Ctrl+K)">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-            <span class="action-label">Search chats</span>
-            <kbd class="shortcut-pill">⌘K</kbd>
-          </button>
-        </div>
-
-        <div class="history-header">
-          <span class="history-title">Recent chats</span>
-        </div>
-
-        <div class="history-scrollable" id="history-scrollable">
-          {% if grouped_conversations %}
+      <div class="sidebar-scroll">
+        <section class="sidebar-section" aria-label="Recent chats">
+          <h2 class="sidebar-section-title">Recent chats</h2>
+          <div id="history-scrollable">
             {% if grouped_conversations.today %}
               <div class="history-group">
                 <div class="history-group-label">Today</div>
                 {% for conv in grouped_conversations.today %}
                   <div class="history-item-wrapper {% if active_conversation and active_conversation.id == conv.id %}active{% endif %}" data-conv-id="{{ conv.id }}">
-                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}">
-                      <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                      </svg>
-                      <span class="history-item-text">{{ conv.title }}</span>
-                    </a>
-                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')">
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-                    </button>
+                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}"><span class="history-item-text">{{ conv.title }}</span></a>
+                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')"><svg aria-hidden="true" width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
                   </div>
                 {% endfor %}
               </div>
             {% endif %}
-
             {% if grouped_conversations.yesterday %}
               <div class="history-group">
                 <div class="history-group-label">Yesterday</div>
                 {% for conv in grouped_conversations.yesterday %}
                   <div class="history-item-wrapper {% if active_conversation and active_conversation.id == conv.id %}active{% endif %}" data-conv-id="{{ conv.id }}">
-                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}">
-                      <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                      </svg>
-                      <span class="history-item-text">{{ conv.title }}</span>
-                    </a>
-                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')">
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-                    </button>
+                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}"><span class="history-item-text">{{ conv.title }}</span></a>
+                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')"><svg aria-hidden="true" width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
                   </div>
                 {% endfor %}
               </div>
             {% endif %}
-
             {% if grouped_conversations.previous_7_days %}
               <div class="history-group">
                 <div class="history-group-label">Previous 7 days</div>
                 {% for conv in grouped_conversations.previous_7_days %}
                   <div class="history-item-wrapper {% if active_conversation and active_conversation.id == conv.id %}active{% endif %}" data-conv-id="{{ conv.id }}">
-                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}">
-                      <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                      </svg>
-                      <span class="history-item-text">{{ conv.title }}</span>
-                    </a>
-                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')">
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-                    </button>
+                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}"><span class="history-item-text">{{ conv.title }}</span></a>
+                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')"><svg aria-hidden="true" width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
                   </div>
                 {% endfor %}
               </div>
             {% endif %}
-
             {% if grouped_conversations.older %}
               <div class="history-group">
                 <div class="history-group-label">Older</div>
                 {% for conv in grouped_conversations.older %}
                   <div class="history-item-wrapper {% if active_conversation and active_conversation.id == conv.id %}active{% endif %}" data-conv-id="{{ conv.id }}">
-                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}">
-                      <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                      </svg>
-                      <span class="history-item-text">{{ conv.title }}</span>
-                    </a>
-                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')">
-                      <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-                    </button>
+                    <a href="{% url 'root_conversation_detail' conv.id %}" class="history-item-link" title="{{ conv.title }}"><span class="history-item-text">{{ conv.title }}</span></a>
+                    <button type="button" class="history-menu-trigger" aria-label="Chat options" onclick="openConvMenu(event, '{{ conv.id }}', '{{ conv.title|escapejs }}')"><svg aria-hidden="true" width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
                   </div>
                 {% endfor %}
               </div>
             {% endif %}
-          {% else %}
-            <div class="history-empty" id="history-empty-placeholder">
-              No recent conversations yet.
-            </div>
-          {% endif %}
-        </div>
-      </div>
-
-      <!-- Bottom Settings & Certification Badges (Image 1 style) -->
-      <div class="sidebar-bottom-container">
-        <!-- Health ID & Settings style Link -->
-        <a href="{% url 'accounts:settings' %}" class="sidebar-settings-link" title="Study ID & Account Settings">
-          <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
-          </svg>
-          <span class="settings-link-label">Vault ID &amp; Settings</span>
-        </a>
-
-        <!-- NABL & CAP CERTIFIED style Trust Card (Image 1 bottom card) -->
-        <div class="sidebar-certified-card">
-          <div class="certified-header">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="M9 12l2 2 4-4"/>
-            </svg>
-            <span class="certified-title">RAG &amp; VAULT CERTIFIED</span>
+            {% if not grouped_conversations.today and not grouped_conversations.yesterday and not grouped_conversations.previous_7_days and not grouped_conversations.older %}
+              <p class="sidebar-empty" id="history-empty-placeholder">No conversations yet</p>
+            {% endif %}
           </div>
-          <div class="certified-desc">100% Grounded Citations &amp; Vault</div>
-        </div>
+        </section>
       </div>
 
-      <!-- Sidebar Bottom Account Section (Preserved) -->
       <div class="sidebar-footer">
-        <div class="sidebar-user-pill">
-          <div class="user-avatar" title="{{ user.email }}">
-            {{ user.username|slice:":1"|upper }}
-          </div>
-          <div class="user-details">
-            <span class="user-name">{{ user.username }}</span>
-            <span class="user-email">{{ user.email }}</span>
-          </div>
-        </div>
-
-        <div class="sidebar-footer-controls">
-          <button type="button" class="footer-icon-btn" id="open-help-btn" title="Help & Study Guide" aria-label="Help">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-          </button>
-          <a href="{% url 'accounts:settings' %}" class="footer-icon-btn" title="Account Settings" aria-label="Settings">
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-          </a>
-          <form method="post" action="{% url 'accounts:logout' %}" style="display: inline;">
-            {% csrf_token %}
-            <button type="submit" class="footer-icon-btn" title="Sign out" aria-label="Sign out">
-              <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-              </svg>
-            </button>
-          </form>
-        </div>
+        <p class="sidebar-foot-note">Personal library</p>
+        <p class="sidebar-foot-sub">PDFs are stored on this device</p>
+        <button type="button" class="sidebar-help-link" id="open-help-btn" title="Help">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.398-.921 2.578-2.286 2.975-.739.21-1.214.804-1.214 1.525m0 3.5h.01"/></svg>
+          <span class="nav-label">How answers work</span>
+        </button>
       </div>
     </aside>
-    {% endif %}
 
-    <!-- Main Workspace Container -->
     <div class="workspace-wrapper" id="workspace-wrapper">
-      {% if user.is_authenticated %}
-      <!-- Modern Header (Image 2 MediVault Style, no searchbar & location) -->
       <header class="app-topbar" id="app-topbar">
         <div class="topbar-left">
-          <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open sidebar">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open sidebar">
+            <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
-
-          <!-- MediVault Brand Block (Image 2 style) -->
-          <a href="{% url 'home' %}" class="header-brand-block" title="StudyVault Home">
-            <div class="header-brand-logo">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-              </svg>
-            </div>
-            <div class="header-brand-text">
-              <div class="header-brand-row">
-                <span class="header-brand-name">StudyVault</span>
-                <span class="header-brand-badge">VAULT</span>
-              </div>
-              <span class="header-brand-sub">Smart Notes &amp; Academic Vault</span>
-            </div>
-          </a>
-
-          <!-- Context Title for Page Tracking & JS Title Updates -->
-          <h2 class="topbar-title" id="topbar-title" style="display: none;">{% block page_title %}StudyVault{% endblock %}</h2>
+          <h2 class="topbar-title" id="topbar-title">{% block page_title %}Chat{% endblock %}</h2>
         </div>
-
-        <!-- Center: No searchbar and no location per user instruction -->
-        <div class="topbar-center" aria-hidden="true"></div>
-
         <div class="topbar-right">
-          <!-- Page context actions slot (sources toggle etc.) -->
           {% block topbar_actions %}{% endblock %}
-
-          <!-- Outline Action Button (Book Test style in Image 2) -->
-          <a href="{% url 'home' %}" class="header-btn-outline" title="Start a fresh study chat">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" stroke-width="2"/>
-              <path stroke-width="2" stroke-linecap="round" d="M12 7v5l3 2"/>
-            </svg>
-            <span>New Chat</span>
-          </a>
-
-          <!-- Solid Coral Action Button (Upload Report style in Image 2) -->
-          <button type="button" class="header-btn-solid" id="header-upload-btn" onclick="triggerGlobalUpload()" title="Upload &amp; index study notes">
-            <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-            <span>Upload Notes</span>
-          </button>
-
-          <!-- Notification Bell with Red Dot (Image 2 style) -->
-          <button type="button" class="header-bell-btn" id="header-notif-btn" title="Notifications" aria-label="Notifications" onclick="showToast('You are up to date! All notes indexed.', 'info')">
-            <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-            </svg>
-            <span class="bell-badge-dot"></span>
-          </button>
-
-          <!-- Header Divider -->
-          <!-- <div class="header-divider" aria-hidden="true"></div> -->
-
-          <!-- User Profile Dropdown Pill (Sarah Jenkins style in Image 2) -->
-          <!-- <div class="header-user-wrapper" id="header-user-wrapper">
-            <button type="button" class="header-user-btn" id="header-user-menu-btn" aria-haspopup="true" aria-expanded="false" title="Account profile">
-              <div class="header-user-avatar">
-                {{ user.username|slice:":1"|upper }}
-              </div>
-              <div class="header-user-meta">
-                <span class="header-user-name">{{ user.first_name|default:user.username }}</span>
-                <span class="header-user-sub">ID: SV-{% if user.id %}{{ user.id|stringformat:"04d" }}{% else %}8821{% endif %}</span>
-              </div>
-              <svg class="header-user-chevron" width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-              </svg>
-            </button> -->
-
-            <!-- User Dropdown Menu -->
-            <!-- <div class="header-user-dropdown" id="header-user-dropdown" style="display: none;">
-              <div class="user-dropdown-header">
-                <strong>{{ user.username }}</strong>
-                <span style="font-size: 11px; color: var(--color-text-muted);">{{ user.email }}</span>
-              </div>
-              <div class="user-dropdown-divider"></div>
-              <a href="{% url 'library:document_list' %}" class="user-dropdown-item">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>My Library</span>
-              </a>
-              <a href="{% url 'library:collections' %}" class="user-dropdown-item">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                <span>Collections</span>
-              </a>
-              <a href="{% url 'accounts:settings' %}" class="user-dropdown-item">
-                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span>Settings</span>
-              </a>
-              <div class="user-dropdown-divider"></div>
-              <form method="post" action="{% url 'accounts:logout' %}" style="display: block; margin: 0;">
-                {% csrf_token %}
-                <button type="submit" class="user-dropdown-item text-danger" style="width: 100%; border: none; background: none; text-align: left; cursor: pointer;">
-                  <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-                  <span>Sign out</span>
-                </button>
-              </form>
-            </div> -->
-          <!-- </div> -->
         </div>
       </header>
-      {% endif %}
 
       <main class="workspace-main" id="workspace-main">
         {% if messages %}
           <div class="global-alerts">
             {% for message in messages %}
-              <div class="alert-banner alert-{{ message.tags|default:'info' }}">
-                <span>{{ message }}</span>
-              </div>
+              <div class="alert-banner alert-{{ message.tags|default:'info' }}"><span>{{ message }}</span></div>
             {% endfor %}
           </div>
         {% endif %}
-
         {% block content %}{% endblock %}
       </main>
     </div>
   </div>
 
-  <!-- Contextual Menu Dropdown for History Items -->
   <div id="history-context-menu" class="context-popover" style="display: none;" role="menu">
-    <button type="button" class="popover-item" id="ctx-rename-btn" role="menuitem">
-      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-      <span>Rename chat</span>
-    </button>
-    <button type="button" class="popover-item text-danger" id="ctx-delete-btn" role="menuitem">
-      <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-      <span>Delete chat</span>
-    </button>
+    <button type="button" class="popover-item" id="ctx-rename-btn" role="menuitem">Rename chat</button>
+    <button type="button" class="popover-item text-danger" id="ctx-delete-btn" role="menuitem">Delete chat</button>
   </div>
 
-  <!-- Search Chats Modal (Ctrl+K) -->
   <div class="modal-overlay" id="search-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
     <div class="modal-dialog modal-search">
       <div class="modal-header">
         <div class="search-input-wrapper">
-          <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          <input type="text" id="chat-search-input" placeholder="Search conversations and notes..." autocomplete="off">
+          <svg aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input type="text" id="chat-search-input" placeholder="Search conversations" autocomplete="off">
         </div>
         <button type="button" class="modal-close-btn" id="close-search-btn" aria-label="Close search">&times;</button>
       </div>
       <div class="modal-body search-results-body" id="search-results-list">
-        <div class="search-hint">Type to search saved conversations by topic or question...</div>
+        <div class="search-hint">Type to search saved conversations by topic or question</div>
       </div>
     </div>
   </div>
 
-  <!-- Rename Conversation Modal -->
   <div class="modal-overlay" id="rename-modal" style="display: none;" role="dialog" aria-modal="true">
     <div class="modal-dialog">
       <div class="modal-header">
@@ -438,7 +183,6 @@
     </div>
   </div>
 
-  <!-- Delete Conversation Confirmation Modal -->
   <div class="modal-overlay" id="delete-conv-modal" style="display: none;" role="dialog" aria-modal="true">
     <div class="modal-dialog">
       <div class="modal-header">
@@ -446,9 +190,7 @@
         <button type="button" class="modal-close-btn" id="close-delete-conv-btn">&times;</button>
       </div>
       <div class="modal-body">
-        <p style="font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.5;">
-          Are you sure you want to delete <strong id="delete-conv-title"></strong>? This will permanently remove this conversation and its question history.
-        </p>
+        <p class="modal-text">Are you sure you want to delete <strong id="delete-conv-title"></strong>? This removes the conversation and its question history.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" id="cancel-delete-conv-btn">Cancel</button>
@@ -457,30 +199,17 @@
     </div>
   </div>
 
-  <!-- Help & Guide Modal -->
   <div class="modal-overlay" id="help-modal" style="display: none;" role="dialog" aria-modal="true">
-    <div class="modal-dialog" style="max-width: 520px;">
+    <div class="modal-dialog modal-help">
       <div class="modal-header">
-        <h3 class="modal-title">StudyVault Assistant Guide</h3>
+        <h3 class="modal-title">How answers work</h3>
         <button type="button" class="modal-close-btn" id="close-help-btn">&times;</button>
       </div>
-      <div class="modal-body" style="font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.6; display: flex; flex-direction: column; gap: var(--space-3);">
-        <div>
-          <strong style="color: var(--color-text);">1. Grounded In Your Documents</strong>
-          <p>StudyVault uses Retrieval-Augmented Generation (RAG). Every answer is synthesized exclusively from your uploaded study materials, with page citations and exact text excerpts.</p>
-        </div>
-        <div>
-          <strong style="color: var(--color-text);">2. Strict Factual Honesty</strong>
-          <p>If your uploaded notes don't contain sufficient context to answer a question, the assistant honestly abstains rather than hallucinating facts.</p>
-        </div>
-        <div>
-          <strong style="color: var(--color-text);">3. Scope Your Inquiries</strong>
-          <p>Target your entire library, a specific subject collection, or individual documents using the scope selector at the bottom or top of the chat.</p>
-        </div>
-        <div>
-          <strong style="color: var(--color-text);">4. Keyboard Shortcuts</strong>
-          <p><kbd class="shortcut-pill">Enter</kbd> Send question &bull; <kbd class="shortcut-pill">Shift+Enter</kbd> New line &bull; <kbd class="shortcut-pill">Ctrl+K</kbd> Search saved chats</p>
-        </div>
+      <div class="modal-body help-body">
+        <div><strong>Answers come from your PDFs.</strong><p>Each question searches your uploaded documents first. The exact passages behind an answer appear in the sources panel, with page numbers.</p></div>
+        <div><strong>When the notes are not enough.</strong><p>If nothing in your documents covers a question, the answer says so instead of guessing.</p></div>
+        <div><strong>Scope.</strong><p>Use the scope control in the composer to search everything, one collection, or a single document.</p></div>
+        <div><strong>Keys.</strong><p>Enter sends. Shift Enter adds a line. Ctrl K searches conversations.</p></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('help-modal').style.display='none'">Got it</button>
@@ -488,16 +217,17 @@
     </div>
   </div>
 
-  <!-- Toast Notification Container -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <!-- Global Application Shell JavaScript -->
   <script>
     function getCsrfToken() {
       const cookie = document.cookie.split("; ").find(r => r.startsWith("csrftoken="));
       return cookie ? cookie.split("=")[1] : "";
     }
-
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
       if (!container) return;
@@ -511,48 +241,25 @@
       }, 2500);
     }
 
-    // Sidebar Collapse / Expand Persistence
     const appLayout = document.getElementById("app-layout");
-    const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
     const mobileMenuBtn = document.getElementById("mobile-menu-btn");
     const sidebarBackdrop = document.getElementById("sidebar-backdrop");
-
-    if (sidebarToggleBtn && appLayout) {
-      const isCollapsed = localStorage.getItem("studyvault_sidebar_collapsed") === "true";
-      if (isCollapsed) appLayout.classList.add("sidebar-collapsed");
-
-      sidebarToggleBtn.addEventListener("click", () => {
-        appLayout.classList.toggle("sidebar-collapsed");
-        const collapsed = appLayout.classList.contains("sidebar-collapsed");
-        localStorage.setItem("studyvault_sidebar_collapsed", collapsed);
-      });
-    }
-
     if (mobileMenuBtn && appLayout && sidebarBackdrop) {
-      mobileMenuBtn.addEventListener("click", () => {
-        appLayout.classList.toggle("sidebar-mobile-open");
-      });
-      sidebarBackdrop.addEventListener("click", () => {
-        appLayout.classList.remove("sidebar-mobile-open");
-      });
+      mobileMenuBtn.addEventListener("click", () => appLayout.classList.toggle("sidebar-mobile-open"));
+      sidebarBackdrop.addEventListener("click", () => appLayout.classList.remove("sidebar-mobile-open"));
     }
 
-    // Help Modal
     const openHelpBtn = document.getElementById("open-help-btn");
     const helpModal = document.getElementById("help-modal");
     const closeHelpBtn = document.getElementById("close-help-btn");
-    if (openHelpBtn && helpModal) {
-      openHelpBtn.addEventListener("click", () => helpModal.style.display = "flex");
-      closeHelpBtn.addEventListener("click", () => helpModal.style.display = "none");
-    }
+    if (openHelpBtn && helpModal) openHelpBtn.addEventListener("click", () => helpModal.style.display = "flex");
+    if (closeHelpBtn && helpModal) closeHelpBtn.addEventListener("click", () => helpModal.style.display = "none");
 
-    // Search Modal (Ctrl+K)
     const searchModal = document.getElementById("search-modal");
     const sidebarSearchBtn = document.getElementById("sidebar-search-btn");
     const closeSearchBtn = document.getElementById("close-search-btn");
     const chatSearchInput = document.getElementById("chat-search-input");
     const searchResultsList = document.getElementById("search-results-list");
-
     function openSearchModal() {
       if (!searchModal) return;
       searchModal.style.display = "flex";
@@ -560,20 +267,12 @@
       chatSearchInput.value = "";
       performSearch("");
     }
-
-    function closeSearchModal() {
-      if (!searchModal) return;
-      searchModal.style.display = "none";
-    }
-
+    function closeSearchModal() { if (searchModal) searchModal.style.display = "none"; }
     if (sidebarSearchBtn) sidebarSearchBtn.addEventListener("click", openSearchModal);
     if (closeSearchBtn) closeSearchBtn.addEventListener("click", closeSearchModal);
 
     window.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openSearchModal();
-      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearchModal(); }
       if (e.key === "Escape") {
         closeSearchModal();
         if (helpModal) helpModal.style.display = "none";
@@ -589,12 +288,9 @@
     if (chatSearchInput) {
       chatSearchInput.addEventListener("input", () => {
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(() => {
-          performSearch(chatSearchInput.value.trim());
-        }, 200);
+        searchDebounceTimer = setTimeout(() => performSearch(chatSearchInput.value.trim()), 200);
       });
     }
-
     async function performSearch(query) {
       if (!searchResultsList) return;
       try {
@@ -602,56 +298,42 @@
         if (!res.ok) return;
         const convs = await res.json();
         if (!convs.length) {
-          searchResultsList.innerHTML = `<div class="search-hint">No conversations found matching "${escapeHtml(query)}".</div>`;
+          searchResultsList.innerHTML = `<div class="search-hint">No conversations found matching "${escapeHtml(query)}"</div>`;
           return;
         }
         searchResultsList.innerHTML = convs.map(c => `
           <a href="/c/${c.id}/" class="search-result-item">
-            <div class="result-title">${escapeHtml(c.title)}</div>
-            <div class="result-meta">
-              ${c.collection_name ? `<span>${escapeHtml(c.collection_name)}</span> &bull; ` : ""}
-              <span>${c.question_count || 0} question${c.question_count === 1 ? '' : 's'}</span> &bull;
-              <span>${new Date(c.updated_at).toLocaleDateString()}</span>
-            </div>
-          </a>
-        `).join("");
+            <span class="result-title">${escapeHtml(c.title)}</span>
+            <span class="result-meta">${escapeHtml(c.collection_name || "")}<span>${c.question_count || 0} question${c.question_count === 1 ? '' : 's'}</span><span>${new Date(c.updated_at).toLocaleDateString()}</span></span>
+          </a>`).join("");
       } catch (err) {
-        searchResultsList.innerHTML = `<div class="search-hint text-danger">Error loading search results.</div>`;
+        searchResultsList.innerHTML = `<div class="search-hint text-danger">Error loading search results</div>`;
       }
     }
 
-    // Context Menu for Conversation Items
     let targetConvId = null;
     let targetConvTitle = "";
     const ctxMenu = document.getElementById("history-context-menu");
     const ctxRenameBtn = document.getElementById("ctx-rename-btn");
     const ctxDeleteBtn = document.getElementById("ctx-delete-btn");
-
     function openConvMenu(event, id, title) {
       event.preventDefault();
       event.stopPropagation();
       targetConvId = id;
       targetConvTitle = title;
-
       const rect = event.currentTarget.getBoundingClientRect();
       ctxMenu.style.top = `${rect.bottom + 4}px`;
       ctxMenu.style.left = `${Math.min(rect.left, window.innerWidth - 170)}px`;
       ctxMenu.style.display = "block";
     }
-
-    function closeConvMenu() {
-      if (ctxMenu) ctxMenu.style.display = "none";
-    }
-
+    function closeConvMenu() { if (ctxMenu) ctxMenu.style.display = "none"; }
     document.addEventListener("click", closeConvMenu);
 
-    // Rename flow
     const renameModal = document.getElementById("rename-modal");
     const renameForm = document.getElementById("rename-form");
     const renameInput = document.getElementById("rename-input");
     const closeRenameBtn = document.getElementById("close-rename-btn");
     const cancelRenameBtn = document.getElementById("cancel-rename-btn");
-
     if (ctxRenameBtn && renameModal) {
       ctxRenameBtn.addEventListener("click", () => {
         closeConvMenu();
@@ -661,48 +343,32 @@
       });
       if (closeRenameBtn) closeRenameBtn.addEventListener("click", () => renameModal.style.display = "none");
       if (cancelRenameBtn) cancelRenameBtn.addEventListener("click", () => renameModal.style.display = "none");
-
       renameForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const newTitle = renameInput.value.trim();
         if (!newTitle || !targetConvId) return;
-
         try {
           const res = await fetch(`/api/v1/conversations/${targetConvId}/`, {
             method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              "X-CSRFToken": getCsrfToken(),
-            },
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
             body: JSON.stringify({ title: newTitle }),
           });
           if (res.ok) {
             renameModal.style.display = "none";
             showToast("Conversation renamed", "success");
-            // Update UI elements matching this ID
-            document.querySelectorAll(`[data-conv-id="${targetConvId}"] .history-item-text`).forEach(el => {
-              el.textContent = newTitle;
-            });
+            document.querySelectorAll(`[data-conv-id="${targetConvId}"] .history-item-text`).forEach(el => { el.textContent = newTitle; });
             const topbarTitle = document.getElementById("topbar-title");
-            if (topbarTitle && window.location.pathname.includes(targetConvId)) {
-              topbarTitle.textContent = newTitle;
-            }
-          } else {
-            showToast("Failed to rename conversation", "error");
-          }
-        } catch (_) {
-          showToast("Network error", "error");
-        }
+            if (topbarTitle && window.location.pathname.includes(targetConvId)) topbarTitle.textContent = newTitle;
+          } else { showToast("Failed to rename conversation", "error"); }
+        } catch (_) { showToast("Network error", "error"); }
       });
     }
 
-    // Delete flow
     const deleteModal = document.getElementById("delete-conv-modal");
     const deleteTitleSpan = document.getElementById("delete-conv-title");
     const closeDeleteBtn = document.getElementById("close-delete-conv-btn");
     const cancelDeleteBtn = document.getElementById("cancel-delete-conv-btn");
     const confirmDeleteBtn = document.getElementById("confirm-delete-conv-btn");
-
     if (ctxDeleteBtn && deleteModal) {
       ctxDeleteBtn.addEventListener("click", () => {
         closeConvMenu();
@@ -711,7 +377,6 @@
       });
       if (closeDeleteBtn) closeDeleteBtn.addEventListener("click", () => deleteModal.style.display = "none");
       if (cancelDeleteBtn) cancelDeleteBtn.addEventListener("click", () => deleteModal.style.display = "none");
-
       confirmDeleteBtn.addEventListener("click", async () => {
         if (!targetConvId) return;
         try {
@@ -723,99 +388,44 @@
             deleteModal.style.display = "none";
             showToast("Conversation deleted", "success");
             document.querySelectorAll(`[data-conv-id="${targetConvId}"]`).forEach(el => el.remove());
-            // If deleting the active conversation, navigate back to home/new chat
             if (window.location.pathname.includes(targetConvId)) {
-              window.location.href = "/";
+              setTimeout(() => { window.location.href = "/"; }, 900);
             }
-          } else {
-            showToast("Failed to delete conversation", "error");
-          }
-        } catch (_) {
-          showToast("Network error", "error");
-        }
+          } else { showToast("Failed to delete conversation", "error"); }
+        } catch (_) { showToast("Network error", "error"); }
       });
     }
 
-    // User Profile Dropdown Menu in Header
-    const userMenuBtn = document.getElementById("header-user-menu-btn");
-    const userDropdown = document.getElementById("header-user-dropdown");
-    if (userMenuBtn && userDropdown) {
-      userMenuBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isVisible = userDropdown.style.display === "block";
-        userDropdown.style.display = isVisible ? "none" : "block";
-        userMenuBtn.setAttribute("aria-expanded", !isVisible);
-      });
-      document.addEventListener("click", () => {
-        userDropdown.style.display = "none";
-        userMenuBtn.setAttribute("aria-expanded", "false");
-      });
-    }
-
-    // Global Upload Notes Trigger from Header
     function triggerGlobalUpload() {
       const directInput = document.getElementById("direct-pdf-input");
-      if (directInput) {
-        directInput.click();
-        return;
-      }
+      if (directInput) { directInput.click(); return; }
       const openUploadBtn = document.getElementById("open-upload-btn");
-      if (openUploadBtn) {
-        openUploadBtn.click();
-        return;
-      }
+      if (openUploadBtn) { openUploadBtn.click(); return; }
       const globalInput = document.getElementById("global-pdf-input");
-      if (globalInput) {
-        globalInput.click();
-        return;
-      }
+      if (globalInput) { globalInput.click(); return; }
       window.location.href = "{% url 'library:document_list' %}";
     }
-
     async function handleGlobalPdfUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
-      showToast(`Uploading ${file.name}...`, "info");
-
+      showToast(`Uploading ${file.name}`, "info");
       const formData = new FormData();
       formData.append("file", file);
       formData.append("title", file.name.replace(/\.[^/.]+$/, ""));
-
       try {
         const res = await fetch("/api/v1/documents/", {
           method: "POST",
           headers: { "X-CSRFToken": getCsrfToken() },
           body: formData,
         });
-
-        if (!res.ok) {
-          showToast("PDF upload failed", "error");
-          return;
-        }
-
+        if (!res.ok) { showToast("PDF upload failed", "error"); return; }
         const data = await res.json();
         showToast(`Document uploaded: ${data.title}`, "success");
-        setTimeout(() => {
-          if (window.location.pathname.includes("/library/")) {
-            window.location.reload();
-          } else {
-            window.location.href = "/";
-          }
-        }, 1200);
-      } catch (err) {
-        showToast("Error uploading file", "error");
-      }
-    }
-
-    function escapeHtml(str) {
-      if (!str) return "";
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        setTimeout(() => window.location.reload(), 1200);
+      } catch (err) { showToast("Error uploading file", "error"); }
     }
   </script>
-
-  <!-- Global PDF file input for header action -->
   <input type="file" id="global-pdf-input" accept="application/pdf" style="display: none;" onchange="handleGlobalPdfUpload(event)">
-
   {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -1,23 +1,28 @@
-import uuid
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
 from apps.assistant.models import Conversation, Question
-from apps.library.models import Document, Collection
 
 User = get_user_model()
 
 
 @pytest.mark.django_db
-def test_home_view_unauthenticated():
+def test_root_opens_chat_without_login(settings):
+    # Personal mode: no landing page, no sign-in wall. Root is the chat.
+    settings.PERSONAL_MODE = True
     client = Client()
     res = client.get("/")
     assert res.status_code == 200
-    assert "Study from your own sources" in res.content.decode()
+    content = res.content.decode()
+    assert "Ask your notes" in content
+    assert "Study from your own sources" not in content
+    assert "Sign in" not in content
+    # The single personal account is signed in automatically.
+    assert User.objects.filter(username="personal").exists()
 
 
 @pytest.mark.django_db
-def test_home_view_authenticated():
+def test_root_authenticated_is_chat():
     user = User.objects.create_user(username="viewer", email="viewer@example.com", password="password123")
     client = Client()
     client.force_login(user)
@@ -25,8 +30,25 @@ def test_home_view_authenticated():
     res = client.get("/")
     assert res.status_code == 200
     content = res.content.decode()
-    assert "Ready to study" in content
-    assert "Ask anything about your study materials" in content
+    assert "Ask your notes" in content
+    assert "Ask about your documents" in content
+
+
+@pytest.mark.django_db
+def test_ask_route_is_chat(settings):
+    settings.PERSONAL_MODE = True
+    client = Client()
+    res = client.get("/ask/")
+    assert res.status_code == 200
+    assert "Ask your notes" in res.content.decode()
+
+
+@pytest.mark.django_db
+def test_login_register_settings_pages_removed():
+    client = Client()
+    assert client.get("/accounts/login/").status_code == 404
+    assert client.get("/accounts/register/").status_code == 404
+    assert client.get("/accounts/settings/").status_code == 404
 
 
 @pytest.mark.django_db
@@ -52,22 +74,15 @@ def test_conversation_detail_view_authenticated():
 
 
 @pytest.mark.django_db
-def test_library_and_settings_views_authenticated():
+def test_library_and_collections_views_authenticated():
     user = User.objects.create_user(username="libuser", email="lib@example.com", password="password123")
     client = Client()
     client.force_login(user)
 
-    # Library
     res_lib = client.get("/library/")
     assert res_lib.status_code == 200
-    assert "All Documents" in res_lib.content.decode()
+    assert "Documents" in res_lib.content.decode()
 
-    # Collections
     res_col = client.get("/library/collections/")
     assert res_col.status_code == 200
-    assert "Study Collections" in res_col.content.decode()
-
-    # Settings
-    res_set = client.get("/accounts/settings/")
-    assert res_set.status_code == 200
-    assert "Settings & Account" in res_set.content.decode()
+    assert "Collections" in res_col.content.decode()

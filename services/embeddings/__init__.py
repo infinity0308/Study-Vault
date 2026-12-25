@@ -3,6 +3,7 @@ from .base import EmbeddingProvider
 from .google import GoogleGenAIEmbeddingProvider
 from .mock import DeterministicEmbeddingProvider
 from .ollama import OllamaEmbeddingProvider
+from .huggingface import HuggingFaceEmbeddingProvider
 
 try:
     from django.conf import settings
@@ -21,9 +22,13 @@ def get_embedding_provider() -> EmbeddingProvider:
     Returns the configured EmbeddingProvider based on EMBEDDING_PROVIDER in settings:
       - 'ollama': Local or remote Ollama embedding model (e.g., nomic-embed-text)
       - 'google_genai' / 'google': Google GenAI embedding model (gemini-embedding-001)
+      - 'huggingface' / 'hf': Hugging Face Inference Providers router (OpenAI-compatible)
       - 'mock': Deterministic mock embeddings for testing and offline development
     """
     provider = str(_get_setting("EMBEDDING_PROVIDER", "")).lower()
+
+    if provider in ("huggingface", "hugging_face", "hf", "huggingface_router"):
+        return HuggingFaceEmbeddingProvider()
 
     if provider in ("ollama", "local_ollama"):
         return OllamaEmbeddingProvider()
@@ -50,5 +55,6 @@ __all__ = [
     "GoogleGenAIEmbeddingProvider",
     "DeterministicEmbeddingProvider",
     "OllamaEmbeddingProvider",
+    "HuggingFaceEmbeddingProvider",
     "get_embedding_provider",
 ]

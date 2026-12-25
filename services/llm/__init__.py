@@ -4,6 +4,7 @@ from .gemma import GoogleGemmaAnswerProvider
 from .mock import MockGemmaAnswerProvider
 from .ollama import OllamaAnswerProvider
 from .openai import OpenAIAnswerProvider
+from .huggingface import HuggingFaceAnswerProvider
 
 try:
     from django.conf import settings
@@ -23,9 +24,13 @@ def get_answer_provider() -> AnswerProvider:
       - 'ollama': Local or online Ollama model (e.g. llama3.2, mistral, gemma2)
       - 'google_gemma' / 'google': Google Gemma/Gemini model via Google GenAI SDK
       - 'openai': OpenAI or OpenAI-compatible online model (Groq, OpenRouter, etc.)
+      - 'huggingface' / 'hf': Hugging Face Inference Providers router (OpenAI-compatible)
       - 'mock': Mock answer provider for testing and offline development
     """
     provider = str(_get_setting("LLM_PROVIDER", "")).lower()
+
+    if provider in ("huggingface", "hugging_face", "hf", "huggingface_router"):
+        return HuggingFaceAnswerProvider()
 
     if provider in ("ollama", "ollama_online", "ollama_local"):
         return OllamaAnswerProvider()
@@ -56,5 +61,6 @@ __all__ = [
     "MockGemmaAnswerProvider",
     "OllamaAnswerProvider",
     "OpenAIAnswerProvider",
+    "HuggingFaceAnswerProvider",
     "get_answer_provider",
 ]

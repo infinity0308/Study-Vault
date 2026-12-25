@@ -1,5 +1,6 @@
 import uuid
 import logging
+from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -25,12 +26,20 @@ logger = logging.getLogger(__name__)
 
 
 def trigger_ingestion_task(document_id: str):
-    """Triggers celery task or executes directly if celery broker is offline."""
+    """Dispatch ingestion. In eager mode delay() already runs the task inline
+    (and the task records its own failure on the document), so never re-run it
+    synchronously or the work — and any API quota — is spent twice, and the
+    upload response must not fail because ingestion did."""
     try:
         process_document_task.delay(str(document_id))
     except Exception as e:
-        logger.warning("Celery dispatch failed (%s); running synchronously.", e)
-        process_document_task(str(document_id))
+        logger.warning("Celery dispatch/eager ingestion failed for document %s: %s", document_id, e)
+        if not getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
+            # Broker unreachable and the task never ran: run it directly.
+            try:
+                process_document_task(str(document_id))
+            except Exception:
+                logger.exception("Synchronous ingestion fallback failed for document %s", document_id)
 
 
 def trigger_deletion_task(owner_id: str, document_id: str, object_key: str):
@@ -246,26 +255,6 @@ class DocumentRetryAPIView(APIView):
 
 
 # --- HTML Template Views ---
-
-def home_view(request):
-    """
-    Renders Public Landing Page for unauthenticated users,
-    or renders the Chat-First interface for authenticated users.
-    """
-    if not request.user.is_authenticated:
-        return render(request, "library/landing.html")
-    from apps.assistant.views import chat_view
-    return chat_view(request)
-
-
-@login_required
-def overview_view(request):
-    """
-    Renders the Chat-First interface for authenticated users.
-    """
-    from apps.assistant.views import chat_view
-    return chat_view(request)
-
 
 @login_required
 def library_view(request):

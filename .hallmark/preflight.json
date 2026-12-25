@@ -1,0 +1,24 @@
+{
+  "signals": {
+    "design_md": null,
+    "brand_spec": null,
+    "existing_system": "Django templates + static/css/styles.css; purple token palette (#7C4DFF), Inter/Plex Mono stacks, sidebar chat shell in templates/base/base.html",
+    "product": "StudyVault personal RAG chat over own PDFs (running in Docker at https://127.0.0.1:8443)",
+    "material": "real app screens and data via API/templates; no external photos, logos, quotes or metrics supplied"
+  },
+  "preserved": [
+    "All backend routes and IDs used by JS (ask form, scope menu, sources panel, conversation history, upload)",
+    "Token variable names (--color-*, --space-*, --text-*, --radius-*) so library inline styles resolve"
+  ],
+  "introduced": [
+    "Warm paper neutral ramp with one deep-green accent (replaces purple scheme)",
+    "Personal mode: single auto-signed-in local account, chat at root, no landing/login/settings pages",
+    "Margin-note sources panel as the signature detail",
+    "Astryx ai-chat template parts (ChatLayout/ChatComposer/MessageList) implemented in the Django template stack"
+  ],
+  "inferred": {
+    "audience": "the owner, one person studying from their own PDFs",
+    "use": "open the app and ask questions of your documents immediately",
+    "tone": "calm, exact, paper-warm"
+  }
+}

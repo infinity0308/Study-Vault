@@ -33,6 +33,13 @@ for host in ALLOWED_HOSTS:
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Personal mode: single-user local app. When enabled, requests are signed in
+# automatically as one local account (PERSONAL_USERNAME); there is no login
+# page and no user switching in the UI. The auth model and owner-scoped
+# queries stay in place underneath.
+PERSONAL_MODE = env.bool("PERSONAL_MODE", default=False)
+PERSONAL_USERNAME = env("PERSONAL_USERNAME", default="personal")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -60,6 +67,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "apps.core.middleware.PersonalUserMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -76,6 +84,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.core.context_processors.shell_context",
             ],
         },
     },
@@ -200,10 +209,28 @@ OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-4o-mini")
 OPENAI_TEMPERATURE = env.float("OPENAI_TEMPERATURE", default=0.2)
 OPENAI_TIMEOUT = env.float("OPENAI_TIMEOUT", default=60.0)
 
-# Auth URLs
-LOGIN_URL = "accounts:login"
-LOGIN_REDIRECT_URL = "library:document_list"
-LOGOUT_REDIRECT_URL = "accounts:login"
+# Hugging Face (Inference Providers router, OpenAI-compatible endpoints)
+HF_TOKEN = env("HF_TOKEN", default="")
+HUGGINGFACE_API_KEY = env("HUGGINGFACE_API_KEY", default=HF_TOKEN)
+HUGGINGFACE_BASE_URL = env(
+    "HUGGINGFACE_BASE_URL",
+    default=env("HF_BASE_URL", default="https://router.huggingface.co/v1"),
+)
+HF_BASE_URL = HUGGINGFACE_BASE_URL
+HF_LLM_MODEL = env("HF_LLM_MODEL", default=env("HUGGINGFACE_MODEL", default="meta-llama/Llama-3.1-8B-Instruct"))
+HUGGINGFACE_MODEL = HF_LLM_MODEL
+HF_EMBEDDING_MODEL = env(
+    "HF_EMBEDDING_MODEL",
+    default=env("HUGGINGFACE_EMBEDDING_MODEL", default="sentence-transformers/all-MiniLM-L6-v2"),
+)
+HUGGINGFACE_EMBEDDING_MODEL = HF_EMBEDDING_MODEL
+HF_TEMPERATURE = env.float("HF_TEMPERATURE", default=0.2)
+HF_TIMEOUT = env.float("HF_TIMEOUT", default=120.0)
+
+# Auth URLs (personal mode has no login page; the chat is the home surface)
+LOGIN_URL = "assistant:ask"
+LOGIN_REDIRECT_URL = "assistant:ask"
+LOGOUT_REDIRECT_URL = "assistant:ask"
 
 # Document upload limits
 MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB

@@ -1,0 +1,56 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "polish",
+  "scope": "app sidebar component",
+  "shape": "Astryx shell-side-nav pattern in Django shell",
+  "theme": "kept warm paper + deep green (user-directed)",
+  "hero": "none (app chrome)",
+  "nav": "fixed sidebar, actions over nav with divider",
+  "footer": "pinned personal-library note",
+  "imagery": "product-built",
+  "photos": [],
+  "entry": "/",
+  "fingerprint": "sidebar-polish-unified-icons",
+  "sections": [
+   "sidebar"
+  ],
+  "signature": "margin-note citations (unchanged)",
+  "waived": [
+   "26a/34 satisfied in linked stylesheet",
+   "24b 1-2px nudges in small controls",
+   "64 mono figures"
+  ],
+  "prompt": "redesign the sidebar using astryx hallmark unslop",
+  "date": "2026-12-24"
+ },
+ {
+  "shape": "ChatLayout shelf (Astryx ai-chat parts)",
+  "theme": "custom warm paper, deep-green accent",
+  "axes": {
+   "genre": "modern-minimal"
+  },
+  "hero": "composer-first empty state",
+  "nav": "sidebar",
+  "footer": "quiet personal-library note",
+  "imagery": "product-built",
+  "photos": [],
+  "entry": "/",
+  "fingerprint": "personal-chat-margin-notes",
+  "sections": [
+   "Chat",
+   "Documents",
+   "Collections",
+   "Sources panel"
+  ],
+  "signature": "margin-note citations",
+  "waived": [
+   "26a/34 per-file lint satisfied in linked stylesheet",
+   "24b 1-2px nudges in small controls",
+   "F4 composer send is the single filled action"
+  ],
+  "prompt": "remove landing/login/multi-user, personal chat-first rebuild with Astryx parts, Hallmark + unslop",
+  "date": "2026-12-24",
+  "mode": "build"
+ }
+]
