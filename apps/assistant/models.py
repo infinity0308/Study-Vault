@@ -55,6 +55,9 @@ class Question(models.Model):
     answer = models.TextField(blank=True, default="")
     is_grounded = models.BooleanField(default=False)
     latency_ms = models.PositiveIntegerField(null=True, blank=True)
+    embed_ms = models.PositiveIntegerField(null=True, blank=True)
+    search_ms = models.PositiveIntegerField(null=True, blank=True)
+    llm_ms = models.PositiveIntegerField(null=True, blank=True)
     model_version = models.CharField(max_length=100, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 

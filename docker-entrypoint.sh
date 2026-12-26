@@ -27,8 +27,8 @@ if [ "$1" = "web" ]; then
     echo "Starting Gunicorn server..."
     exec gunicorn config.wsgi:application \
         --bind 0.0.0.0:8000 \
-        --workers 3 \
-        --threads 2 \
+        --workers ${WEB_CONCURRENCY:-3} \
+        --threads ${WEB_THREADS:-2} \
         --timeout 60 \
         --access-logfile - \
         --error-logfile -
@@ -47,7 +47,7 @@ if [ "$1" = "worker" ]; then
     fi
 
     echo "Starting Celery worker..."
-    exec celery -A config worker --loglevel=info --concurrency=2
+    exec celery -A config worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-2}
 fi
 
 exec "$@"

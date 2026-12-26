@@ -1,3 +1,4 @@
+import hashlib
 import io
 import re
 import uuid
@@ -36,7 +37,7 @@ class PDFExtractor:
             raise PDFExtractionError("Invalid file signature. File is not a valid PDF document.")
 
     @classmethod
-    def extract_pages(cls, pdf_bytes: bytes) -> List[Tuple[int, str]]:
+    def extract_pages(cls, pdf_bytes: bytes, limit: int | None = None) -> List[Tuple[int, str]]:
         """
         Extract text page by page.
         Returns a list of tuples: (page_number_1_indexed, text).
@@ -60,8 +61,9 @@ class PDFExtractor:
         pages_text = []
         total_text_length = 0
 
+        page_limit = total_pages if limit is None else min(limit, total_pages)
         try:
-            for page_idx in range(total_pages):
+            for page_idx in range(page_limit):
                 page = doc[page_idx]
                 text = page.get_text("text").strip()
                 # Clean up repeated whitespace
@@ -94,6 +96,14 @@ class PDFChunker:
         self.target_chars = target_chars
         self.overlap_chars = overlap_chars
         self.max_chunks = max_chunks
+
+    @staticmethod
+    def _chunk_id(document_id: str, page_num: int, text: str) -> str:
+        """Deterministic chunk ID: re-ingesting the same text yields the same
+        IDs, so retries can skip already-indexed chunks and upserts are
+        idempotent instead of duplicating points."""
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{document_id}:{page_num}:{digest}"))
 
     def chunk_pages(
         self,
@@ -131,7 +141,7 @@ class PDFChunker:
                 if current_len + para_len > self.target_chars and current_chunk_parts:
                     chunk_text = " ".join(current_chunk_parts)
                     chunks.append({
-                        "id": str(uuid.uuid4()),
+                        "id": self._chunk_id(document_id, page_num, chunk_text),
                         "document_id": str(document_id),
                         "owner_id": str(owner_id),
                         "page": page_num,
@@ -159,7 +169,7 @@ class PDFChunker:
             if current_chunk_parts:
                 chunk_text = " ".join(current_chunk_parts)
                 chunks.append({
-                    "id": str(uuid.uuid4()),
+                    "id": self._chunk_id(document_id, page_num, chunk_text),
                     "document_id": str(document_id),
                     "owner_id": str(owner_id),
                     "page": page_num,

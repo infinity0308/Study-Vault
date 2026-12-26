@@ -1,7 +1,8 @@
 import uuid
 import logging
 from django.conf import settings
-from django.db.models import Q
+from django.core.cache import cache
+from django.db.models import Q, Count
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from rest_framework import status
@@ -63,7 +64,12 @@ class CollectionListCreateAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        collections = Collection.objects.filter(owner=request.user)
+        collections = Collection.objects.filter(owner=request.user).annotate(
+            document_count_ann=Count(
+                "documents",
+                filter=Q(documents__status__in=["QUEUED", "PROCESSING", "READY", "FAILED"]),
+            )
+        )
         serializer = CollectionSerializer(collections, many=True)
         return Response(serializer.data)
 
@@ -90,7 +96,7 @@ class CollectionDetailAPIView(APIView):
     def get(self, request, pk):
         col = self._get_collection(request, pk)
         data = CollectionSerializer(col).data
-        docs = Document.objects.filter(owner=request.user, collection=col).exclude(status=Document.Status.DELETING)
+        docs = Document.objects.filter(owner=request.user, collection=col).exclude(status=Document.Status.DELETING).select_related("collection")
         data["documents"] = DocumentSerializer(docs, many=True).data
         return Response(data)
 
@@ -135,7 +141,7 @@ class DocumentListCreateAPIView(APIView):
             qs = qs.filter(collection_id=collection_param)
 
         paginator = self.pagination_class()
-        paginated_qs = paginator.paginate_queryset(qs, request)
+        paginated_qs = paginator.paginate_queryset(qs.select_related("collection"), request)
         serializer = DocumentSerializer(paginated_qs, many=True)
         return paginator.get_paginated_response(serializer.data)
 
@@ -193,7 +199,7 @@ class DocumentDetailAPIView(APIView):
 
     def _get_document(self, request, pk):
         return get_object_or_404(
-            Document.objects.filter(owner=request.user).exclude(status=Document.Status.DELETING),
+            Document.objects.filter(owner=request.user).exclude(status=Document.Status.DELETING).select_related("collection"),
             id=pk,
         )
 
@@ -236,7 +242,7 @@ class DocumentRetryAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        doc = get_object_or_404(Document.objects.filter(owner=request.user), id=pk)
+        doc = get_object_or_404(Document.objects.filter(owner=request.user).select_related("collection"), id=pk)
 
         if doc.status == Document.Status.PROCESSING:
             return Response(
@@ -258,9 +264,14 @@ class DocumentRetryAPIView(APIView):
 
 @login_required
 def library_view(request):
-    user_docs = Document.objects.filter(owner=request.user).exclude(status=Document.Status.DELETING)
     collections = Collection.objects.filter(owner=request.user).order_by("name")
-    subjects = sorted(list(set(d.subject for d in user_docs if d.subject)))
+    subjects = sorted(
+        Document.objects.filter(owner=request.user)
+        .exclude(status=Document.Status.DELETING)
+        .exclude(subject="")
+        .values_list("subject", flat=True)
+        .distinct()
+    )
 
     return render(
         request,
@@ -274,7 +285,12 @@ def library_view(request):
 
 @login_required
 def collections_view(request):
-    collections = Collection.objects.filter(owner=request.user).order_by("-updated_at")
+    collections = Collection.objects.filter(owner=request.user).order_by("-updated_at").annotate(
+        document_count_ann=Count(
+            "documents",
+            filter=Q(documents__status__in=["QUEUED", "PROCESSING", "READY", "FAILED"]),
+        )
+    )
     return render(request, "library/collections.html", {"collections": collections})
 
 
@@ -288,16 +304,20 @@ def collection_detail_view(request, pk):
 @login_required
 def document_preview_view(request, pk):
     doc = get_object_or_404(Document.objects.filter(owner=request.user).exclude(status=Document.Status.DELETING), id=pk)
-    
-    # Try extracting preview text if available
-    preview_pages = []
-    try:
-        storage = get_storage_service()
-        pdf_bytes = storage.download_file(doc.object_key)
-        extracted = PDFExtractor.extract_pages(pdf_bytes)
-        preview_pages = extracted[:10]  # First 10 pages for preview
-    except Exception as e:
-        logger.warning("Could not extract preview text for doc %s: %s", doc.id, e)
+
+    # Extracted preview pages are expensive on large PDFs; cache per document
+    # version (key rotates when the document record changes).
+    cache_key = f"preview:{doc.id}:{doc.updated_at.timestamp()}"
+    preview_pages = cache.get(cache_key)
+    if preview_pages is None:
+        preview_pages = []
+        try:
+            storage = get_storage_service()
+            pdf_bytes = storage.download_file(doc.object_key)
+            preview_pages = PDFExtractor.extract_pages(pdf_bytes, limit=10)
+            cache.set(cache_key, preview_pages, timeout=3600)
+        except Exception as e:
+            logger.warning("Could not extract preview text for doc %s: %s", doc.id, e)
 
     return render(
         request,

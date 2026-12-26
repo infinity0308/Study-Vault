@@ -4,7 +4,7 @@ import logging
 from datetime import datetime, timedelta
 from django.conf import settings
 from django.db import models
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Prefetch
 from django.utils import timezone
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
@@ -62,7 +62,7 @@ class ConversationListCreateAPIView(APIView):
                 | Q(questions__answer__icontains=search)
             ).distinct()
 
-        qs = qs.annotate(question_count=Count("questions")).order_by("-updated_at")
+        qs = qs.select_related("collection").annotate(question_count=Count("questions")).order_by("-updated_at")
         serializer = ConversationListSerializer(qs, many=True)
         return Response(serializer.data)
 
@@ -104,7 +104,9 @@ class ConversationDetailAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get_conversation(self, request, pk):
-        return get_object_or_404(Conversation.objects.filter(owner=request.user), id=pk)
+        return get_object_or_404(
+            Conversation.objects.filter(owner=request.user).select_related("collection"), id=pk
+        )
 
     def get(self, request, pk):
         conv = self._get_conversation(request, pk)
@@ -155,6 +157,7 @@ class AskAPIView(APIView):
 
         # 1. Resolve conversation if specified
         conv = None
+        already_validated = False
         if conversation_id:
             conv = get_object_or_404(
                 Conversation.objects.filter(owner=request.user), id=conversation_id
@@ -163,8 +166,13 @@ class AskAPIView(APIView):
             if not requested_doc_ids and not collection_id:
                 if conv.collection_id:
                     collection_id = conv.collection_id
-                elif conv.documents.exists():
-                    requested_doc_ids = list(conv.documents.values_list("id", flat=True))
+                else:
+                    # Inherited docs come from the user's own conversation;
+                    # restrict to READY in the same query (one round-trip).
+                    requested_doc_ids = list(
+                        conv.documents.filter(status=Document.Status.READY).values_list("id", flat=True)
+                    )
+                    already_validated = bool(requested_doc_ids)
 
         # 2. Resolve collection scope if provided
         if collection_id and not requested_doc_ids:
@@ -178,9 +186,11 @@ class AskAPIView(APIView):
                     status=Document.Status.READY,
                 ).values_list("id", flat=True)
             )
+            already_validated = True  # just fetched as owned + READY above
 
-        # 3. Validate requested documents
-        if requested_doc_ids:
+        # 3. Validate requested documents (skip when scope came from the
+        # conversation or collection lookups above, which already scoped them)
+        if requested_doc_ids and not already_validated:
             owned_ready_docs = set(
                 Document.objects.filter(
                     owner=request.user,
@@ -194,6 +204,7 @@ class AskAPIView(APIView):
                         {"error": f"Document {doc_id} is invalid, not owned by you, or not ready."},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
+        if requested_doc_ids:
             filter_doc_ids = [str(d) for d in requested_doc_ids]
         else:
             filter_doc_ids = None
@@ -211,9 +222,14 @@ class AskAPIView(APIView):
                     retrieval_query = f"{last_turn.question} {question_text}"
 
         # Embed the retrieval query
+        embed_ms = None
+        search_ms = None
+        llm_ms = None
         try:
             embedding_provider = get_embedding_provider()
+            embed_started = time.time()
             q_vectors = embedding_provider.embed_texts([retrieval_query])
+            embed_ms = int((time.time() - embed_started) * 1000)
             query_vector = q_vectors[0]
         except Exception as e:
             logger.error("Failed to embed question: %s", e)
@@ -226,6 +242,7 @@ class AskAPIView(APIView):
         try:
             vector_store = get_vector_store_service()
             score_thresh = getattr(settings, "RAG_SCORE_THRESHOLD", None)
+            search_started = time.time()
             search_hits = vector_store.search(
                 query_vector=query_vector,
                 owner_id=str(request.user.id),
@@ -233,6 +250,7 @@ class AskAPIView(APIView):
                 top_k=top_k,
                 score_threshold=score_thresh,
             )
+            search_ms = int((time.time() - search_started) * 1000)
         except Exception as e:
             logger.error("Failed to query vector database: %s", e)
             return Response(
@@ -260,6 +278,8 @@ class AskAPIView(APIView):
                 answer=INSUFFICIENT_CONTEXT_MESSAGE,
                 is_grounded=False,
                 latency_ms=elapsed_ms,
+                embed_ms=embed_ms,
+                search_ms=search_ms,
                 model_version="system",
             )
             conv.updated_at = timezone.now()
@@ -289,6 +309,10 @@ class AskAPIView(APIView):
 
         context_parts = []
         sources = []
+        max_context_chars = getattr(settings, "RAG_MAX_CONTEXT_CHARS", 15000)
+        max_per_page = getattr(settings, "RAG_MAX_CHUNKS_PER_PAGE", 2)
+        per_page_counts = {}
+        used_chars = 0
 
         for hit in search_hits:
             payload = hit["payload"]
@@ -301,6 +325,14 @@ class AskAPIView(APIView):
             text = payload.get("text", "")
             chunk_id = payload.get("chunk_id", hit["chunk_id"])
 
+            page_key = (str(doc_id), page)
+            if per_page_counts.get(page_key, 0) >= max_per_page:
+                continue
+            if context_parts and used_chars + len(text) > max_context_chars:
+                continue
+
+            per_page_counts[page_key] = per_page_counts.get(page_key, 0) + 1
+            used_chars += len(text)
             context_parts.append(f"[Document: \"{title}\", Page {page}]\n{text}")
             sources.append({
                 "document_id": str(doc_id),
@@ -335,10 +367,12 @@ class AskAPIView(APIView):
         # 9. Generate answer via Gemma provider
         try:
             answer_provider = get_answer_provider()
+            llm_started = time.time()
             raw_answer = answer_provider.generate_answer(
                 question=full_question,
                 context=combined_context,
             )
+            llm_ms = int((time.time() - llm_started) * 1000)
         except Exception as e:
             logger.error("Answer generation failed: %s", e)
             return Response(
@@ -371,22 +405,27 @@ class AskAPIView(APIView):
                 answer=raw_answer,
                 is_grounded=is_grounded,
                 latency_ms=elapsed_ms,
+                embed_ms=embed_ms,
+                search_ms=search_ms,
+                llm_ms=llm_ms,
                 model_version=getattr(answer_provider, "model_name", "gemma-2-9b-it"),
             )
             if is_grounded:
-                for s in sources:
-                    try:
-                        doc_obj = Document.objects.filter(id=s["document_id"]).first()
-                        if doc_obj:
-                            AnswerSource.objects.create(
-                                question=q_record,
-                                document=doc_obj,
-                                chunk_id=s["chunk_id"],
-                                page_number=s["page"],
-                                excerpt=s["excerpt"],
-                            )
-                    except Exception as ex:
-                        logger.warning("Failed to save answer source: %s", ex)
+                try:
+                    existing_doc_ids = {str(did) for did in doc_title_map.keys()}
+                    AnswerSource.objects.bulk_create([
+                        AnswerSource(
+                            question=q_record,
+                            document_id=s["document_id"],
+                            chunk_id=s["chunk_id"],
+                            page_number=s["page"],
+                            excerpt=s["excerpt"],
+                        )
+                        for s in sources
+                        if str(s["document_id"]) in existing_doc_ids
+                    ])
+                except Exception as ex:
+                    logger.warning("Failed to save answer sources: %s", ex)
         except Exception as e:
             logger.warning("Failed to persist question record: %s", e)
             q_record = None
@@ -440,23 +479,29 @@ def chat_view(request, conversation_id=None):
     user = request.user
     user_docs = Document.objects.filter(owner=user).exclude(status=Document.Status.DELETING)
     ready_docs = user_docs.filter(status=Document.Status.READY).order_by("title")
-    processing_docs_count = user_docs.filter(
-        status__in=[Document.Status.QUEUED, Document.Status.PROCESSING]
-    ).count()
-
-    collections = Collection.objects.filter(owner=user).order_by("name")
-
-    conversations = (
-        Conversation.objects.filter(owner=user)
-        .annotate(question_count=Count("questions"))
-        .order_by("-updated_at")
+    counts = user_docs.aggregate(
+        total=Count("id"),
+        ready=Count("id", filter=Q(status=Document.Status.READY)),
+        processing=Count(
+            "id",
+            filter=Q(status__in=[Document.Status.QUEUED, Document.Status.PROCESSING]),
+        ),
     )
-    grouped_conversations = _group_conversations(conversations)
+    collections = list(Collection.objects.filter(owner=user).order_by("name"))
 
+    # Sidebar history comes from shell_context (apps.core.context_processors);
+    # only the active conversation is fetched here, with its thread prefetched
+    # so SSR turns/sources render without per-question queries.
     active_conversation = None
     if conversation_id:
         active_conversation = get_object_or_404(
-            Conversation.objects.filter(owner=user), id=conversation_id
+            Conversation.objects.filter(owner=user).prefetch_related(
+                Prefetch(
+                    "questions",
+                    queryset=Question.objects.prefetch_related("sources__document").order_by("created_at"),
+                )
+            ),
+            id=conversation_id,
         )
 
     # Optional query params: ?doc=UUID or ?collection=UUID
@@ -466,14 +511,11 @@ def chat_view(request, conversation_id=None):
     context = {
         "user": user,
         "ready_docs": ready_docs,
-        "all_docs": user_docs.order_by("-updated_at"),
         "collections": collections,
-        "total_docs_count": user_docs.count(),
-        "ready_docs_count": ready_docs.count(),
-        "processing_docs_count": processing_docs_count,
-        "total_collections_count": collections.count(),
-        "conversations": conversations,
-        "grouped_conversations": grouped_conversations,
+        "total_docs_count": counts["total"],
+        "ready_docs_count": counts["ready"],
+        "processing_docs_count": counts["processing"],
+        "total_collections_count": len(collections),
         "active_conversation": active_conversation,
         "selected_doc_id": selected_doc_id,
         "selected_collection_id": selected_collection_id,

@@ -53,7 +53,7 @@
         </div>
 
         <div style="border-top: 1px solid var(--color-border); padding-top: var(--space-3); display: flex; justify-content: space-between; align-items: center; font-size: var(--text-xs); color: var(--color-text-muted); font-family: var(--font-mono);">
-          <span>{{ col.documents.count }} document{{ col.documents.count|pluralize }}</span>
+          <span>{{ col.document_count_ann }} document{{ col.document_count_ann|pluralize }}</span>
           <div style="display: flex; gap: var(--space-2);">
             <a href="/?collection={{ col.id }}" class="btn btn-primary btn-sm" title="Study this collection">Study</a>
             <a href="{% url 'library:collection_detail' col.id %}" class="btn btn-secondary btn-sm">Manage</a>

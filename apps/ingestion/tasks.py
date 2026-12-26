@@ -1,4 +1,5 @@
 import logging
+import time
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
@@ -17,6 +18,7 @@ def process_document_task(self, document_id: str):
     Asynchronous task to extract text from an uploaded PDF, chunk it,
     generate vector embeddings, and index them into Qdrant.
     """
+    started_at = time.time()
     logger.info("Starting ingestion task for document: %s", document_id)
 
     try:
@@ -51,29 +53,69 @@ def process_document_task(self, document_id: str):
         if not chunks:
             raise ScannedPDFError("No extractable chunks produced.")
 
-        # 4. Generate embeddings
-        embedding_provider = get_embedding_provider()
-        texts = [c["text"] for c in chunks]
-        embeddings = embedding_provider.embed_texts(texts)
-
-        # 5. Index into Qdrant
+        # 4/5. Embed + index in token-budgeted batches, streaming per batch.
+        # Chunks already in Qdrant (from a previous failed run) are skipped,
+        # so retries resume instead of re-spending embedding quota.
         vector_store = get_vector_store_service()
-        points = []
-        for chunk, emb in zip(chunks, embeddings):
-            points.append({
-                "id": chunk["id"],
-                "vector": emb,
-                "payload": {
-                    "owner_id": str(doc.owner_id),
-                    "document_id": str(doc.id),
-                    "chunk_id": chunk["id"],
-                    "page": chunk["page"],
-                    "text": chunk["text"],
-                    "embedding_model": getattr(embedding_provider, "model_name", "default"),
-                },
-            })
+        try:
+            already_indexed = vector_store.existing_chunk_ids(str(doc.id))
+        except Exception as lookup_err:
+            logger.warning(
+                "Could not check indexed chunks for document %s (%s); embedding all chunks",
+                document_id, lookup_err,
+            )
+            already_indexed = set()
+        pending = [c for c in chunks if c["id"] not in already_indexed]
+        if already_indexed and not (already_indexed & {c["id"] for c in chunks}):
+            # Points were indexed before deterministic chunk IDs existed;
+            # clear them so re-ingestion does not leave duplicates behind.
+            logger.info("Document %s: clearing stale pre-deterministic points and re-indexing", document_id)
+            try:
+                vector_store.delete_by_document(owner_id=str(doc.owner_id), document_id=str(doc.id))
+            except Exception as cleanup_err:
+                logger.warning("Could not clear stale points for document %s: %s", document_id, cleanup_err)
+            already_indexed = set()
+            pending = list(chunks)
+        if already_indexed:
+            logger.info(
+                "Document %s: %d/%d chunks already indexed, embedding %d new",
+                document_id, len(already_indexed), len(chunks), len(pending),
+            )
 
-        vector_store.upsert_points(points)
+        embedding_provider = get_embedding_provider()
+        budget = getattr(settings, "EMBED_BATCH_TOKEN_BUDGET", 20000)
+
+        def flush_batch(batch):
+            if not batch:
+                return
+            embeddings = embedding_provider.embed_texts([c["text"] for c in batch])
+            points = []
+            for chunk, emb in zip(batch, embeddings):
+                points.append({
+                    "id": chunk["id"],
+                    "vector": emb,
+                    "payload": {
+                        "owner_id": str(doc.owner_id),
+                        "document_id": str(doc.id),
+                        "chunk_id": chunk["id"],
+                        "page": chunk["page"],
+                        "text": chunk["text"],
+                        "embedding_model": getattr(embedding_provider, "model_name", "default"),
+                    },
+                })
+            vector_store.upsert_points(points)
+
+        batch = []
+        batch_tokens = 0
+        for chunk in pending:
+            est_tokens = max(1, len(chunk["text"]) // 4)
+            if batch and batch_tokens + est_tokens > budget:
+                flush_batch(batch)
+                batch = []
+                batch_tokens = 0
+            batch.append(chunk)
+            batch_tokens += est_tokens
+        flush_batch(batch)
 
         # 6. Mark document READY
         doc.status = Document.Status.READY
@@ -82,7 +124,11 @@ def process_document_task(self, document_id: str):
         doc.processed_at = timezone.now()
         doc.save(update_fields=["status", "page_count", "chunk_count", "processed_at", "updated_at"])
 
-        logger.info("Successfully ingested document %s (%d pages, %d chunks)", document_id, page_count, len(chunks))
+        est_tokens = sum(len(c["text"]) for c in chunks) // 4
+        logger.info(
+            "Successfully ingested document %s (%d pages, %d chunks, ~%d est tokens, %.1fs)",
+            document_id, page_count, len(chunks), est_tokens, time.time() - started_at,
+        )
         return {"status": "SUCCESS", "document_id": document_id, "chunks": len(chunks)}
 
     except ScannedPDFError as e:

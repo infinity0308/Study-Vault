@@ -101,6 +101,31 @@ if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     _db_p = Path(DATABASES["default"]["NAME"])
     if not _db_p.is_absolute():
         DATABASES["default"]["NAME"] = str(BASE_DIR / _db_p)
+DATABASES["default"].setdefault("CONN_MAX_AGE", 60)
+DATABASES["default"].setdefault("CONN_HEALTH_CHECKS", True)
+
+# Cache (per-process locmem; enough for single-instance personal deployments)
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "studyvault",
+    }
+}
+
+# Optional SQL query logging for profiling (enable locally with DB_QUERY_LOG=1)
+if env.bool("DB_QUERY_LOG", default=False):
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {
+            "django.db.backends": {
+                "handlers": ["console"],
+                "level": "DEBUG",
+                "propagate": False,
+            }
+        },
+    }
 
 # Custom User Model
 AUTH_USER_MODEL = "accounts.User"
@@ -164,6 +189,7 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=True)
+CELERY_RESULT_EXPIRES = 3600
 CELERY_TASK_EAGER_PROPAGATES = True
 
 # Cloudflare R2 Storage (S3-compatible)
@@ -185,6 +211,13 @@ GEMMA_MODEL = env("GEMMA_MODEL", default="gemma-2-9b-it")
 EMBEDDING_PROVIDER = env("EMBEDDING_PROVIDER", default="google_genai")
 EMBEDDING_MODEL = env("EMBEDDING_MODEL", default="text-embedding-004")
 EMBEDDING_DIMENSION = env.int("EMBEDDING_DIMENSION", default=768)
+# Token budget per embedding API batch during ingestion (rough chars/4 estimate).
+# Keep under the provider's per-minute token quota (e.g. Google free tier: 30k/min).
+EMBED_BATCH_TOKEN_BUDGET = env.int("EMBED_BATCH_TOKEN_BUDGET", default=20000)
+# Ask-path context budget: cap total retrieved context chars sent to the LLM
+# and chunks per (document, page) to avoid redundant overlapping evidence.
+RAG_MAX_CONTEXT_CHARS = env.int("RAG_MAX_CONTEXT_CHARS", default=15000)
+RAG_MAX_CHUNKS_PER_PAGE = env.int("RAG_MAX_CHUNKS_PER_PAGE", default=2)
 
 # Ollama Global & Fallback Settings
 OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", default="http://localhost:11434")

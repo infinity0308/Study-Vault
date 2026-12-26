@@ -14,6 +14,9 @@ class CollectionSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "document_count", "created_at", "updated_at")
 
     def get_document_count(self, obj):
+        annotated = getattr(obj, "document_count_ann", None)
+        if annotated is not None:
+            return annotated
         return obj.documents.exclude(status=Document.Status.DELETING).count()
 
 

@@ -77,6 +77,7 @@ class Document(models.Model):
         indexes = [
             models.Index(fields=["owner", "status"]),
             models.Index(fields=["owner", "-created_at"]),
+            models.Index(fields=["owner", "collection", "status", "-created_at"]),
         ]
 
     def __str__(self):

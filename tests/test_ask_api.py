@@ -177,3 +177,68 @@ def test_ask_api_multi_turn_conversation():
 
     # Verify conversation now has 2 questions
     assert Question.objects.filter(conversation_id=conv_id).count() == 2
+
+
+@pytest.mark.django_db
+def test_ask_context_budget_caps_chunks_per_page_and_chars(monkeypatch, settings):
+    settings.RAG_MAX_CONTEXT_CHARS = 400
+    settings.RAG_MAX_CHUNKS_PER_PAGE = 2
+
+    user = User.objects.create_user(username="budget_user", email="budget@example.com", password="password123")
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    doc = Document.objects.create(
+        owner=user,
+        title="Budget Doc",
+        original_filename="budget.pdf",
+        object_key=f"users/{user.id}/budget.pdf",
+        status=Document.Status.READY,
+        page_count=1,
+        chunk_count=4,
+    )
+    vs = get_vector_store_service()
+    vs.ensure_collection()
+    emb = get_embedding_provider()
+
+    points = []
+    for i in range(4):
+        text = f"mitochondria chunk{i} " + ("energy pathway details " * 6)
+        points.append({
+            "id": str(uuid.uuid4()),
+            "vector": emb.embed_texts([text])[0],
+            "payload": {
+                "owner_id": str(user.id),
+                "document_id": str(doc.id),
+                "chunk_id": str(uuid.uuid4()),
+                "page": 1,
+                "text": text,
+                "embedding_model": "test",
+            },
+        })
+    vs.upsert_points(points)
+
+    captured = {}
+
+    class FakeProvider:
+        model_name = "fake"
+
+        def generate_answer(self, *, question, context):
+            captured["context"] = context
+            return "Mitochondria produce energy based on the notes."
+
+    monkeypatch.setattr("apps.assistant.views.get_answer_provider", lambda: FakeProvider())
+
+    res = client.post(
+        "/api/v1/ask/",
+        {"question": "What do mitochondria do?", "document_ids": [str(doc.id)]},
+        format="json",
+    )
+    assert res.status_code == 200
+    data = res.json()
+    # Per-page cap (2) and char budget (400 + first-chunk allowance) both bind:
+    # at most 2 of the 4 same-page chunks reach the LLM / sources.
+    markers = [f"chunk{i}" for i in range(4) if f"chunk{i}" in captured["context"]]
+    assert len(markers) <= 2
+    assert len(data["sources"]) == len(markers)
+    assert len(data["sources"]) >= 1

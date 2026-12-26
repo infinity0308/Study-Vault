@@ -46,6 +46,9 @@ class QuestionDetailSerializer(serializers.ModelSerializer):
             "answer",
             "is_grounded",
             "latency_ms",
+            "embed_ms",
+            "search_ms",
+            "llm_ms",
             "model_version",
             "created_at",
             "sources",
@@ -60,7 +63,7 @@ class QuestionDetailSerializer(serializers.ModelSerializer):
                 "chunk_id": str(s.chunk_id),
                 "excerpt": s.excerpt,
             }
-            for s in obj.sources.select_related("document").all()
+            for s in obj.sources.all()
         ]
 
 

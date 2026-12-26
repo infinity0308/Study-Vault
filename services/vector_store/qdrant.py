@@ -8,12 +8,16 @@ from .base import VectorStoreService
 logger = logging.getLogger(__name__)
 
 _SHARED_IN_MEMORY_CLIENT: Optional[QdrantClient] = None
+_CLIENT_CACHE: Dict[tuple, QdrantClient] = {}
+_READY_COLLECTIONS: set = set()
 
 
 def reset_in_memory_qdrant():
     """Helper to reset shared in-memory Qdrant client between tests."""
     global _SHARED_IN_MEMORY_CLIENT
     _SHARED_IN_MEMORY_CLIENT = None
+    for key in [k for k in _READY_COLLECTIONS if k[0] == ":memory:"]:
+        _READY_COLLECTIONS.discard(key)
 
 
 class QdrantVectorStore(VectorStoreService):
@@ -44,15 +48,21 @@ class QdrantVectorStore(VectorStoreService):
                 _SHARED_IN_MEMORY_CLIENT = QdrantClient(":memory:")
             self.client = _SHARED_IN_MEMORY_CLIENT
         else:
-            self.client = QdrantClient(
-                url=self.url,
-                api_key=self.api_key,
-                timeout=5.0,
-                check_compatibility=False,
-            )
+            cache_key = (self.url, self.api_key)
+            if cache_key not in _CLIENT_CACHE:
+                _CLIENT_CACHE[cache_key] = QdrantClient(
+                    url=self.url,
+                    api_key=self.api_key,
+                    timeout=5.0,
+                    check_compatibility=False,
+                )
+            self.client = _CLIENT_CACHE[cache_key]
 
     def ensure_collection(self) -> None:
         """Idempotently ensure collection exists with proper vector dimension and payload indexes."""
+        cache_key = (self.url, self.collection_name, self.dimension)
+        if cache_key in _READY_COLLECTIONS:
+            return
         try:
             collections = [col.name for col in self.client.get_collections().collections]
             if self.collection_name not in collections:
@@ -81,9 +91,39 @@ class QdrantVectorStore(VectorStoreService):
                         logger.info("Created payload indexes for owner_id and document_id")
                     except Exception as idx_err:
                         logger.warning("Could not create payload index: %s", idx_err)
+            _READY_COLLECTIONS.add(cache_key)
         except Exception as e:
             logger.error("Failed to ensure Qdrant collection %s: %s", self.collection_name, e)
             raise
+
+    def existing_chunk_ids(self, document_id: str) -> set:
+        """Return point IDs already indexed for a document (used to skip
+        already-embedded chunks when an ingestion run resumes)."""
+        self.ensure_collection()
+        flt = rest_models.Filter(
+            must=[
+                rest_models.FieldCondition(
+                    key="document_id",
+                    match=rest_models.MatchValue(value=str(document_id)),
+                )
+            ]
+        )
+        ids = set()
+        offset = None
+        while True:
+            points, next_offset = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=flt,
+                limit=1000,
+                offset=offset,
+                with_payload=False,
+                with_vectors=False,
+            )
+            ids.update(str(p.id) for p in points)
+            if next_offset is None:
+                break
+            offset = next_offset
+        return ids
 
     def upsert_points(self, points: List[Dict[str, Any]]) -> None:
         """
